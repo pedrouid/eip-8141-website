@@ -394,13 +394,13 @@ Proposals EIP-8141 depends on, supersedes, or interacts with. For full context o
 
 **[ERC-7902](https://github.com/ethereum/ERCs/pull/2091)** — Wallet Capabilities for Account Abstraction, rewritten Oct 20 to target EIP-8141 frames: EIP-5792 capabilities for paymaster frames, keyed nonces, expiry, recent roots, atomic frame batches, and `ASSERT` frames.
 
-**[ERC-8168](https://github.com/ethereum/ERCs/pull/1555)** — Payer Service Capability (chunter-cb, draft). Extends ERC-7677 so a payer service can build either an EIP-8430 or an EIP-8141 transaction.
+**[ERC-8168](https://github.com/ethereum/ERCs/pull/1555)** — Payer Service Capability (chunter-cb, draft). Extends ERC-7677 so a payer service can build either an EIP-8130 + EIP-8430 transaction or an EIP-8141 transaction.
 
 **[ERC-8211 (Smart Batching)](https://ethereum-magicians.org/t/erc-8211-smart-batching/28135)** — Transport-agnostic `ComposableExecution[]` batch-encoding ERC (draft). Names EIP-8141 SENDER frames as a future execution path without taking it as a dependency.
 
 **[ERC-8286 (Modular Accounts for Frame Transactions)](https://ethereum-magicians.org/t/erc-8286-modular-accounts-for-frame-transactions/28695)** — Merged ERC, `requires: 7579, 8141`. Standardizes how ERC-7579 validator modules return the approval mode applied through `APPROVE` in a VERIFY frame; the Sep 13 update adds declared execution routes.
 
-**[ERC-8340 (Transaction Metadata Encoding)](https://github.com/ethereum/ERCs/pull/1883)** — Draft application-layer companion to EIP-8130's former transaction type (now EIP-8430). Defines deterministic CBOR for its opaque `metadata` field, including attribution, memos, call/phase scope, and selectively disclosed offchain commitments.
+**[ERC-8340 (Transaction Metadata Encoding)](https://github.com/ethereum/ERCs/pull/1883)** — Draft application-layer companion to the EIP-8130 + EIP-8430 transaction type. Defines deterministic CBOR for its opaque `metadata` field, including attribution, memos, call/phase scope, and selectively disclosed offchain commitments.
 
 **[ERC-8403 (Account Authority Lifecycle)](https://ethereum-magicians.org/t/erc-8403-account-authority-lifecycle/29570)** — Draft by AnkushinDaniil. Standardizes adding, rotating, and revoking account authorities with a normative EIP-8141 binding and an informative EIP-8130 mapping.
 
@@ -412,7 +412,7 @@ Proposals EIP-8141 depends on, supersedes, or interacts with. For full context o
 
 Each has a dedicated page in the [Alternatives](/competing-standards) sidebar group.
 
-**[EIP-8130](/eip-8130)** — Keystore Accounts (Chris Hunter, Coinbase/Base), formerly AA by Account Configuration. Since PR #12386 (Oct 8) a transport-neutral registry of actors and authenticators that names EIP-8141 frame accounts as a consumer; its transaction type moved to EIP-8430.
+**[EIP-8130 + EIP-8430](/eip-8130)** — Keystore Accounts and AA Transaction Type (Chris Hunter, Coinbase/Base), sibling standards that together form the most direct alternative to EIP-8141. EIP-8130 (formerly AA by Account Configuration) is a registry of actors and authenticators; EIP-8430 (open PR #12385, split out Oct 8) is a fixed-cost secp256k1 transaction type with call phases, sponsorship, 2D nonces, and in-band delegation that the Keystore plugs into. Base lists EIP-8430 as "Base Transactions" for its Everest upgrade; the Keystore also names EIP-8141 frame accounts as a consumer.
 
 **[EIP-8175](/eip-8175)** — Composable Transaction (Dragan Rakita). Flat list of typed capabilities plus separated signatures and programmable `fee_auth`. The flat-composition counterpoint to frame-based AA.
 
@@ -421,8 +421,6 @@ Each has a dedicated page in the [Alternatives](/competing-standards) sidebar gr
 **[EIP-8223](/eip-8223)** — Contract Payer Transaction (Ben Adams). Static gas sponsorship via a canonical payer registry at `0x13`. **Complementary** to EIP-8141, not competing.
 
 **[EIP-8224](/eip-8224)** — Counterfactual Transaction (Ben Adams). Shielded gas funding via fflonk ZK proofs against canonical fee-note contracts. **Complementary** to EIP-8141 and EIP-8223; solves the bootstrap problem.
-
-**[EIP-8430](/eip-8430)** — AA Transaction Type (Chris Hunter, open PR #12385), split out of EIP-8130. Fixed-cost secp256k1 validation with call phases, sponsorship, 2D nonces, and in-band delegation; Base lists it as "Base Transactions" for its Everest upgrade. The transaction-format competitor to EIP-8141.
 
 **[EIP-XXXX (Tempo-like)](/eip-xxxx)** — Constrained-scope transaction type (Georgios Konstantopoulos, Paradigm/Reth, pre-draft gist). Fixed UX primitives (batching, windows, passkeys, sponsorship, 2D nonces, access keys) with no programmable validation.
 

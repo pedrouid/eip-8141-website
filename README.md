@@ -2,7 +2,7 @@
 
 Comprehensive analysis of [EIP-8141](https://eips.ethereum.org/EIPS/eip-8141) (Frame Transaction) - tracking its origin, evolution through community feedback, competing proposals, and open concerns.
 
-Last updated: October 21, 2026. Tracks EIP-8141's move to Scheduled for Inclusion in Hegotá (#12251) and its confirmation as headliner, frame-entry pricing (#12211), EIP-7778/EIP-7976 gas alignment, the Nick's-method expiry verifier (#12387), the extensible mode set (#12453), the approval-rollback fix (#12458), the normative validation prefix (#12471), merged siblings EIP-8288 and EIP-8397, EIP-7906 `ASSERT` frames, the EIP-8130 split into a Keystore plus EIP-8430, frame-native ERCs (ERC-7902, ERC-8403, ERC-8421), bogota devnets, and discussion through post #179.
+Last updated: October 21, 2026. Tracks EIP-8141's move to Scheduled for Inclusion in Hegotá (#12251) and its confirmation as headliner, frame-entry pricing (#12211), EIP-7778/EIP-7976 gas alignment, the Nick's-method expiry verifier (#12387), the extensible mode set (#12453), the approval-rollback fix (#12458), the normative validation prefix (#12471), merged siblings EIP-8288 and EIP-8397, EIP-7906 `ASSERT` frames, the EIP-8130 + EIP-8430 sibling split (Keystore plus transaction type), frame-native ERCs (ERC-7902, ERC-8403, ERC-8421), bogota devnets, and discussion through post #179.
 
 ## Documents
 
@@ -25,7 +25,7 @@ Last updated: October 21, 2026. Tracks EIP-8141's move to Scheduled for Inclusio
 | [Mempool Strategy](./docs/mempool-strategy.md) | Two-tier mempool architecture, VOPS extension, merkle escape hatch, why no relayers are needed |
 | [VOPS Compatibility](./docs/vops-compatibility.md) | How frame transactions interact with VOPS, state growth, FOCIL, and witnesses |
 | [Developer Tooling](./docs/developer-tooling.md) | Bear and bull cases for wallet/app developer adoption, protocol defaults vs ERC fragmentation |
-| [Competing Standards](./docs/competing-standards.md) | EIP-8130 Keystore, EIP-8430, EIP-8175, EIP-8202, EIP-8223, EIP-8224, Tempo - design, tradeoffs, comparative analysis |
+| [Competing Standards](./docs/competing-standards.md) | EIP-8130 + EIP-8430, EIP-8175, EIP-8202, EIP-8223, EIP-8224, Tempo - design, tradeoffs, comparative analysis |
 
 ### Resources
 

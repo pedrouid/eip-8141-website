@@ -198,7 +198,7 @@
 | Sep 28 | [#12385](https://github.com/ethereum/EIPs/pull/12385) | chunter-cb | Add EIP-8430 AA Transaction Type, split out of EIP-8130 (open) |
 | Oct 6 | [#12427](https://github.com/ethereum/EIPs/pull/12427) | Marchhill | Add EIP-8141 public-mempool rules to EIP-8298 `SETCODEFROM` |
 | Oct 8 | [#12386](https://github.com/ethereum/EIPs/pull/12386) | chunter-cb | Scope EIP-8130 to the Keystore and move its transaction type to EIP-8430 |
-| Oct 19 | [#1555](https://github.com/ethereum/ERCs/pull/1555) | chunter-cb | ERC-8168 Payer Service Capability now builds EIP-8430 and EIP-8141 transactions (open) |
+| Oct 19 | [#1555](https://github.com/ethereum/ERCs/pull/1555) | chunter-cb | ERC-8168 Payer Service Capability now builds EIP-8130 + EIP-8430 and EIP-8141 transactions (open) |
 | Oct 20 | [#2091](https://github.com/ethereum/ERCs/pull/2091) | forshtat | Rewrite ERC-7902 wallet capabilities for EIP-8141 frame transactions |
 
 ### Closed (not merged)
@@ -296,7 +296,7 @@
 | Mislav Javor | @oxshaman | Lead author of ERC-8211 Smart Batching (ERC PR #1638); the proposal names EIP-8141 SENDER frames as a forward-compatibility execution transport, without taking it as a dependency |
 | Giulio Rebuffo | @Giulio2002 | Author of EIP-8202 Scheme-Agile Transactions (PR #11438, merged Apr 22) and its Falcon-512 support; raised the "smart wallet tax" critique of EIP-8141 in the Frame-vs-SchemedTransactions thread |
 | Dragan Rakita | @rakita | Author of EIP-8175 Composable Transaction (PR #11355, merged Mar 10), the flat-composition alternative to frame-based AA |
-| Chris Hunter | @chunter-cb | Author of EIP-8130, renamed Keystore Accounts and scoped to the Keystore on Oct 8 (#12386), and of the split-out EIP-8430 AA Transaction Type (#12385); also authors ERC-8168 payer services, which now target both EIP-8430 and EIP-8141 |
+| Chris Hunter | @chunter-cb | Author of the EIP-8130 + EIP-8430 alternative, split on Oct 8 into the Keystore Accounts EIP (#12386) and the AA Transaction Type (#12385); also authors ERC-8168 payer services, which target both that pair and EIP-8141 |
 | nixorokish | @nixorokish | Hegotá meta-EIP maintainer; merged EIP-8141's move to SFI (PR #12251, Aug 27) and earlier PFI batches; host of the Svalbard native-AA breakout session |
 | pipavlo82 | pipavlo82 | EIP-8288 reviewer; raised omission accountability (posts #2-3, #6) and engaged vbuterin's hash-based-minimalism rationale on the PQ frame thread |
 | albert-garreta | albert_g | EIP-8288 reviewer; asked the SPHINCS-vs-lattice scheme-selection question (post #4) that vbuterin answered |
@@ -388,8 +388,7 @@
 
 ## Competing Standards
 
-- [EIP-8130: Keystore Accounts](https://github.com/ethereum/EIPs/blob/master/EIPS/eip-8130.md) — [Magicians thread](https://ethereum-magicians.org/t/eip-8130-account-abstraction-by-account-configurations/25952)
-- [EIP-8430: AA Transaction Type](https://github.com/ethereum/EIPs/pull/12385) — [Magicians thread](https://ethereum-magicians.org/t/eip-8430-aa-transaction-type-split-out-from-8130/29810)
+- [EIP-8130: Keystore Accounts](https://github.com/ethereum/EIPs/blob/master/EIPS/eip-8130.md) + [EIP-8430: AA Transaction Type](https://github.com/ethereum/EIPs/pull/12385) — [EIP-8130 thread](https://ethereum-magicians.org/t/eip-8130-account-abstraction-by-account-configurations/25952), [EIP-8430 thread](https://ethereum-magicians.org/t/eip-8430-aa-transaction-type-split-out-from-8130/29810)
 - [EIP-8175: Composable Transaction](https://github.com/ethereum/EIPs/blob/master/EIPS/eip-8175.md) — [Magicians thread](https://ethereum-magicians.org/t/eip-8175-composable-transaction/27850)
 - [EIP-8202: Schemed Transaction](https://github.com/ethereum/EIPs/blob/master/EIPS/eip-8202.md) — [Magicians thread](https://ethereum-magicians.org/t/eip-8202-schemed-transaction/28044)
 - [EIP-8223: Contract Payer Transaction](https://github.com/benaadams/EIPs/blob/899fd04868d2be4d13a484e892c78abee4bb1e12/EIPS/eip-8223.md) — [Magicians thread](https://ethereum-magicians.org/t/eip-8223-contract-payer-transactions/28202)

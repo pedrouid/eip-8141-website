@@ -1057,11 +1057,11 @@ The PandaOps frames devnet-0 had launched the day before. EIP-7906, EIP-8250, an
 
 *The convergence attempt ended in a cleaner division of labour: 8130 became an authority layer that frames can consume, while the frame family settled how it extends itself.*
 
-### EIP-8130 Splits (External)
+### EIP-8130 Becomes a Sibling Pair (External)
 
 *chunter-cb — PRs #12385 and #12386, Sep 28 – Oct 8*
 
-chunter moved the transaction type to EIP-8430 so it "can ship first" for today's EOAs, and scoped EIP-8130 to a transport-neutral Keystore that names EIP-8141 frame accounts as a consumer. AnkushinDaniil had already written that one shared type was "off the table after the split" and proposed sharing EIP-8250's nonce manager with 8430.
+chunter split the alternative into sibling standards: the transaction type moved to EIP-8430 so it "can ship first" for today's EOAs, and EIP-8130 became a transport-neutral Keystore that plugs into it and also names EIP-8141 frame accounts as a consumer. AnkushinDaniil had already written that one shared type was "off the table after the split" and proposed sharing EIP-8250's nonce manager with 8430.
 
 ### Canonical Contracts Replace Activation Installs (Merged)
 

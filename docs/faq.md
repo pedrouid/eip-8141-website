@@ -168,7 +168,7 @@ The transaction format itself has no ECDSA dependency. Accounts choose their own
 
 **6.2. How does this compare to other proposals?**
 
-EIP-8141 offers the most flexible PQ path (account code, `ARBITRARY` witnesses, EIP-8397 authenticators, EIP-8288 aggregation). EIP-8202 supports Falcon-512 natively; EIP-8430 is secp256k1-only until the EIP-8130 Keystore adds a canonical PQ authenticator. [Full comparison →](/competing-standards#ecdsa-decoupling)
+EIP-8141 offers the most flexible PQ path (account code, `ARBITRARY` witnesses, EIP-8397 authenticators, EIP-8288 aggregation). EIP-8202 supports Falcon-512 natively; EIP-8130 + EIP-8430 needs a canonical PQ authenticator in its Keystore. [Full comparison →](/competing-standards#ecdsa-decoupling)
 
 **6.3. Is EIP-8288 signature aggregation part of Hegotá?**
 
@@ -252,15 +252,15 @@ Not through the public mempool or FOCIL. Frames structurally remove relayer trus
 
 **9.1. What are the alternatives to EIP-8141?**
 
-Four competing transaction formats: EIP-8175 (composable capabilities), EIP-8430 (fixed-cost secp256k1 type split from EIP-8130), EIP-8202 (scheme-agile flat transactions), and a Tempo-like proposal. The EIP-8130 Keystore is now complementary. [Full comparison →](/competing-standards)
+Four competing proposals: EIP-8175 (composable capabilities), EIP-8130 + EIP-8430 (a Keystore plus a fixed-cost transaction type, Coinbase/Base), EIP-8202 (scheme-agile flat transactions), and a Tempo-like proposal. [Full comparison →](/competing-standards)
 
 **9.2. Which is most likely to ship?**
 
-On L1, EIP-8141: it is SFI and Hegotá's headliner. On L2, Base lists EIP-8430 for its Everest upgrade, so the two may coexist. [See activity comparison →](/competing-standards#summary)
+On L1, EIP-8141: it is SFI and Hegotá's headliner. On L2, Base lists the EIP-8130 + EIP-8430 transaction type for its Everest upgrade, so the two may coexist. [See activity comparison →](/competing-standards#summary)
 
-**9.3. Can EIP-8130 be built on top of EIP-8141?**
+**9.3. Can EIP-8130 + EIP-8430 be built on top of EIP-8141?**
 
-Yes, and it is now the stated plan for its Keystore: since the October split, EIP-8130 names EIP-8141 frame accounts as a consumer, and ETHLabs presented an 8130 account standard built on frames.
+Partly: the EIP-8130 Keystore names EIP-8141 frame accounts as a consumer, and ETHLabs presented an 8130 account standard built on frames. The EIP-8430 transaction type remains a separate format.
 
 **9.4. What is EIP-8223 and how does it relate to EIP-8141?**
 
@@ -272,7 +272,7 @@ A follow-up proposal (PR #11518, Apr 12 2026) for shielded gas funding via fflon
 
 **9.6. What happened to EIP-8130?**
 
-On Oct 8 it was cut down to a "Keystore Accounts" authority registry, and its transaction type moved to EIP-8430. [See EIP-8130 →](/eip-8130) and [EIP-8430 →](/eip-8430)
+On Oct 8 it became two sibling standards: EIP-8130 "Keystore Accounts" and the EIP-8430 transaction type, still one joint alternative. [See EIP-8130 + EIP-8430 →](/eip-8130)
 
 ---
 

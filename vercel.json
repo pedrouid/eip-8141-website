@@ -52,7 +52,8 @@
 
     { "source": "/eip-8175.html", "destination": "/eip-8175", "permanent": true },
     { "source": "/eip-8130.html", "destination": "/eip-8130", "permanent": true },
-    { "source": "/eip-8430.html", "destination": "/eip-8430", "permanent": true },
+    { "source": "/eip-8430", "destination": "/eip-8130", "permanent": true },
+    { "source": "/eip-8430.html", "destination": "/eip-8130", "permanent": true },
     { "source": "/eip-8202.html", "destination": "/eip-8202", "permanent": true },
     { "source": "/eip-xxxx.html", "destination": "/eip-xxxx", "permanent": true },
     { "source": "/eip-8223.html", "destination": "/eip-8223", "permanent": true },

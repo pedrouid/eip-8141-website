@@ -113,7 +113,7 @@ The ERC layer is now forming around frames. ERC-8286 (chiranjeev13, [ERC PR #179
 - **ERC-7902** ([#2091](https://github.com/ethereum/ERCs/pull/2091), merged Oct 20; Yoav Weiss, Alex Forshtat, Dror Tirosh, Shahaf Nacson) was rewritten from ERC-4337 UserOperation capabilities to EIP-8141 frames: paymaster frames, keyed nonces, expiry, recent roots, atomic frame batches, and `ASSERT` frames as EIP-5792 capabilities. This directly targets the wallet-to-app layer the bear case worried about.
 - **ERC-8403** Account Authority Lifecycle ([#1979](https://github.com/ethereum/ERCs/pull/1979), AnkushinDaniil, draft) standardizes adding, rotating, and revoking keys with a normative EIP-8141 binding and an informative EIP-8130 Keystore mapping.
 - **ERC-8421** Frame Transaction Alternative Mempools ([#2028](https://github.com/ethereum/ERCs/pull/2028), the ERC-4337 team, draft) gives trustless ERC-20 paymasters and privacy withdrawals a public expansive-tier path.
-- **ERC-8168** Payer Service Capability ([#1555](https://github.com/ethereum/ERCs/pull/1555), chunter-cb, draft) builds either EIP-8430 or EIP-8141 transactions from one payer-service API, a Coinbase-side interoperability signal.
+- **ERC-8168** Payer Service Capability ([#1555](https://github.com/ethereum/ERCs/pull/1555), chunter-cb, draft) builds either EIP-8130 + EIP-8430 or EIP-8141 transactions from one payer-service API, a Coinbase-side interoperability signal.
 
 ERC-8211 (Smart Batching, [ERC PR #1638](https://github.com/ethereum/ERCs/pull/1638)) still only anticipates EIP-8141 SENDER frames as a future transport. The bear case is narrowing where the ERC-4337 team has moved its own standards onto frames; permissions and session keys still lack a converged frame-native standard.
 

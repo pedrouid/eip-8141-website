@@ -24,8 +24,7 @@ This repo tracks the evolution of EIP-8141 (Frame Transaction). It is a VitePres
 │   ├── mempool-strategy.md            # Two-tier mempool architecture, VOPS extension, merkle escape hatch, no-relayers
 │   ├── vops-compatibility.md          # VOPS compatibility (validation state, state growth, trilemma, witnesses)
 │   ├── competing-standards.md         # Comparative analysis across all alternative proposals
-│   ├── eip-8130.md                    # Alternative: Keystore Accounts (Coinbase/Base; formerly AA by Account Configuration)
-│   ├── eip-8430.md                    # Alternative: AA Transaction Type (split out of EIP-8130, Coinbase/Base)
+│   ├── eip-8130.md                    # Alternative: EIP-8130 + EIP-8430, Keystore Accounts and AA Transaction Type (Coinbase/Base sibling pair)
 │   ├── eip-8175.md                    # Alternative: Composable Transaction (rakita)
 │   ├── eip-8202.md                    # Alternative: Scheme-Agile Transactions (Giulio2002, benaadams)
 │   ├── eip-8223.md                    # Complementary: Contract Payer Transaction (static sponsorship)
@@ -55,12 +54,13 @@ This repo tracks the evolution of EIP-8141 (Frame Transaction). It is a VitePres
 |---|---|---|
 | **Spec** | How EIP-8141 works and how it got here | Current Spec, Feedback Evolution, Original Spec, Merged Changes, Original vs Latest |
 | **Topics** | Analytical deep-dives beyond the spec itself | EOA Support, PQ Roadmap, Developer Tooling, Mempool Strategy, VOPS Compatibility, Competing Standards |
-| **Alternatives** | Per-proposal pages for each alternative/complementary EIP | EIP-8130, EIP-8430, EIP-8175, EIP-8202, EIP-8223, EIP-8224, EIP-XXXX (Tempo-like) |
+| **Alternatives** | Per-proposal pages for each alternative/complementary EIP | EIP-8130 + EIP-8430, EIP-8175, EIP-8202, EIP-8223, EIP-8224, EIP-XXXX (Tempo-like) |
 | **Resources** | Reference material, index, Q&A | FAQ, Glossary, Appendix |
 
 - `appendix.md` is always **last** in the Resources group
 - The FAQ (`faq.md`) uses indexed questions: sections are numbered (1–10), questions are `section.question` (e.g., 1.1, 2.3, 8.5)
 - When adding a new document, decide which category it belongs to, then create `docs/<slug>.md` and update: `config.ts` (nav + sidebar), `Footer.vue`, and `README.md` in the matching category
+- **EIP-8130 and EIP-8430 are sibling standards and are always described together as one joint alternative** ("EIP-8130 + EIP-8430"), on the single `eip-8130.md` page, one sidebar entry, one appendix Competing Standards line, and one row in comparison tables. EIP-8430 (the transaction type) was split out of EIP-8130 (the Keystore) on Oct 8, 2026, but the two are designed around each other; never present either as a standalone alternative. `/eip-8430` redirects to `/eip-8130`.
 - **Alternatives never appear in the top nav header, and no longer have a footer column.** The header is reserved for Home, Spec, Topics, FAQ, and Demo. Alternatives live in the sidebar only (as a fourth group). Reason: the top nav is a reader's primary path through the site, and leading with Alternatives would foreground competing proposals before EIP-8141 itself; the footer was likewise trimmed to keep the same emphasis. When adding or renaming an alternative proposal page, update `config.ts` sidebar only — do **not** add it to `nav` or `Footer.vue`.
 
 ### URL stability and Vercel redirects
