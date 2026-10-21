@@ -14,7 +14,7 @@ EIP-8141 is the foundational primitive that makes the rest possible. Without acc
 
 ## 1. Foundation: Decoupling Accounts from ECDSA
 
-**Status**: EIP-8141 (Draft), targeted for [Hegota fork](https://strawmap.org/) (H2 2026) as CFI. Added to the EIP-8081 meta EIP via [PR #11537](https://github.com/ethereum/EIPs/pull/11537), merged Apr 30, 2026, per ACDE #233 decisions.
+**Status**: EIP-8141 (Draft), **Scheduled for Inclusion** in the [Hegotá fork](https://strawmap.org/) via [PR #12251](https://github.com/ethereum/EIPs/pull/12251) (merged Aug 27, 2026, after ACDE #244) and confirmed as its headliner at ACDE #245. Vitalik's case at ACDE #244 was explicitly PQ: frames support hash-based signatures without new precompiles and leave room for STARK mempool aggregation.
 
 Today every Ethereum account is bound to a secp256k1 key pair. Shor's algorithm can recover the private key from an exposed public key in polynomial time. EIP-8141 breaks this coupling: [VERIFY frames](/current-spec#frame-modes) let any account code define its own signature verification, and the outer `signatures` list can carry protocol-validated `P256` signatures or `ARBITRARY` custom witness bytes. [EOA default code](/eoa-support) gives existing codeless EOAs secp256k1 frame authentication without deploying a smart contract, but it does not make those EOAs passkey/P256-authenticated by default.
 
@@ -32,7 +32,7 @@ The frame architecture is deliberately generic, providing foundational primitive
 
 ## 2. PQ-Ready Precompiles and Opcodes
 
-**Status**: Research (EIP-8051, EIP-8052)
+**Status**: EIP-8288 merged (not scheduled); EIP-8397 merged; precompiles in research (EIP-8051, EIP-8052); EIP-8355 ML-DSA precompiles declined for Hegotá
 
 PQ signature schemes are expensive. Falcon-512 costs over 1M gas in the EVM; Dilithium and SPHINCS+ are similarly costly. Dedicated precompiles are needed, following the path P256 took via [RIP-7212](https://github.com/ethereum/RIPs/blob/master/RIPS/rip-7212.md) (~3,450 gas).
 
@@ -41,9 +41,11 @@ PQ signature schemes are expensive. Falcon-512 costs over 1M gas in the EVM; Dil
 
 EIP-8141 decouples PQ scheme selection from the transaction format: as precompiles ship, accounts adopt them by updating VERIFY frame logic, no protocol changes needed. The [signatures list](/merged-changes) (PR [#11481](https://github.com/ethereum/EIPs/pull/11481), merged May 22; repaired by #11837/#11814 in July) adds forward-compatibility with signature aggregation, critical since PQ signatures are large (Falcon: ~666 bytes, Dilithium: ~2,420 bytes). Protocol-validated raw bytes remain hidden from EVM code for aggregation, while `ARBITRARY` entries cost 100 gas and carry custom witnesses. PR #12187 split access into static-shape operations: `SIGPARAM` returns witness length and `SIGDATACOPY` copies bytes. Raw signature bytes with empty `msg` are elided from the canonical hash. The proposed explicit registry in PR #12011 closed Jul 29; future fixed-cost schemes remain separate specification work.
 
-PR [#11772](https://github.com/ethereum/EIPs/pull/11772) (proposed as EIP-8288, opened Jun 5 by vbuterin and Thomas Coratger) makes block-level aggregation concrete and remains open as of Aug 20. It introduces a new frame mode `DEP_VERIFY_FRAME_MODE = 3` that declares `(scheme, data_hash, verification_key)` dependencies and a top-level block-header field `recursive_stark` that aggregates every per-block dependency into a single recursive STARK proof using Lean Ethereum tooling (`LEANSPHINCS_SCHEME = 0x10` at 3000 gas, `LEANSTARK_SCHEME = 0x11` at 30000 gas). Review still covers recursive knowledge soundness. August forum discussion added a distinct completeness question: a proof can establish validity of the included dependency set without proving that the set contains every admitted dependency. EIP-8288 is intended to be FOCIL-compatible by construction, but both properties must be explicit.
+EIP-8288 (PR [#11772](https://github.com/ethereum/EIPs/pull/11772), vbuterin and Thomas Coratger) merged Sep 9 and was renamed "In-mempool signature and proof aggregation". It adds a non-executed `DEP_VERIFY_FRAME_MODE` (now mode `4`) declaring `(scheme, data_hash, verification_key_hash)` dependencies and a block-header `recursive_stark` that aggregates every dependency in the block into one recursive STARK. `LEANSPHINCS_SCHEME = 0x10` costs 3,000 gas; `LEANSTARK_SCHEME = 0x11` is reserved until its digest is defined (#12417), so only hash-based leanSPHINCS dependencies are usable today. b-wagn's recursive-soundness concern was deferred to the STARK data type and listed as a trust assumption; a mode-1 wrapper binding gap found by chugarchugarr was closed by #12436. Proof placement (block body vs payload field) and FOCIL proofs remain open, and the EIP is not tracked in the Hegotá meta-EIP.
 
-**Delivers**: practical gas costs for PQ verification, and (via EIP-8288 if merged) the recursive-STARK block-level aggregator that makes per-tx PQ signatures economically viable at scale. **Does not deliver**: mempool-level key protection or legacy key revocation.
+ACDE #247 (Oct 8) declined EIP-8355's ML-DSA precompiles over lattice concerns, with Vitalik suggesting the effort go to EIP-8288 instead. EIP-8397 (merged Oct 14) adds an `AUTHENTICATOR` signature scheme whose fixed 50,000-gas, state-independent check keeps proofs hidden for aggregation. The PQTS breakout's Daisugi testnet added native frame transactions in v0.2 and targets EIP-8288 aggregation next, and AnkushinDaniil's [ERC-8403 post](https://ethresear.ch/t/erc-8403-an-account-as-one-hash-and-post-quantum-keys/26147) sketches leanSPHINCS keys as account-authority leaves whose signatures go to the block proof.
+
+**Delivers**: practical gas costs for PQ verification, and (via EIP-8288 once scheduled) the recursive-STARK block-level aggregator that makes per-tx PQ signatures economically viable at scale. **Does not deliver**: mempool-level key protection or legacy key revocation.
 
 **Address derivation gap**: [EIP-8215 Hash-Committed Account](https://github.com/ethereum/EIPs/pull/11480) is a complementary open proposal for new accounts whose addresses derive from a Merkle root of spending conditions rather than a public key. Its own framing is that EIP-8141 upgrades validation for existing accounts, while HCA lets new accounts be born without a public-key-derived address. It does not replace EIP-8141's transaction model; it fills a different PQ gap.
 
@@ -85,24 +87,20 @@ EIP-8184 is PQ-forward-compatible: its `signature_id` field is extensible beyond
 
 ## 5. Complete secp256k1 Revocability
 
-**Status**: [EIP-7851](https://eips.ethereum.org/EIPS/eip-7851), [EIP-8151](https://eips.ethereum.org/EIPS/eip-8151), [EIP-8164](https://github.com/prestwich/EIPs/blob/48a93b9a83d8cb3d78a983e4f9f60460651574ab/EIPS/eip-8164.md) (all Draft). EIP-7851/EIP-8151 cover 7702-delegated EOAs; EIP-8164 adds protocol-level Ed25519 migration for any EOA.
+**Status**: [EIP-8298](https://eips.ethereum.org/EIPS/eip-8298) and [EIP-8151](https://eips.ethereum.org/EIPS/eip-8151) CFI for Hegotá (ACDE #247, Oct 8) as the PQ EOA-migration path; [EIP-7851](https://eips.ethereum.org/EIPS/eip-7851) declined for Hegotá (ACDE #245); [EIP-8164](https://github.com/prestwich/EIPs/blob/48a93b9a83d8cb3d78a983e4f9f60460651574ab/EIPS/eip-8164.md) Draft.
 
-As long as the original secp256k1 key retains authority, the account has a quantum-vulnerable surface. Complete revocability means permanently removing the ECDSA key as an authorized signer:
+As long as the original secp256k1 key retains authority, the account has a quantum-vulnerable surface. Complete revocability means permanently removing the ECDSA key as an authorized signer: legacy transaction types must be rejected for the account, deployed `ecRecover`-based contracts (such as ERC-2612 `permit`) must stop honoring the key, and recovery for lost PQ keys must exist.
 
-- The protocol must support accounts with no ECDSA fallback
-- Legacy transaction types (0, 1, 2) must be rejected for these accounts
-- Recovery mechanisms for accounts that lose their PQ key must exist
-- Deployed signature-checking contracts (e.g., ERC-2612 `permit` via `ecRecover`) must also stop honoring deactivated keys without needing redeployment
+The Hegotá path pairs two EIPs with frames:
 
-Three draft EIPs approach revocability from two angles:
+- [EIP-8298](https://eips.ethereum.org/EIPS/eip-8298) (`SETCODEFROM`, opcode `0xA7`) lets an EOA adopt an existing contract's code in place. Under EIP-3607 an account with regular code cannot send legacy transactions, so the key loses transaction authority while the account "keeps transacting as the sender of EIP-8141 frame transactions that its code approves."
+- [EIP-8151](https://eips.ethereum.org/EIPS/eip-8151) (Account Code Restricted `ecRecover`) returns empty output when the recovered address has code other than a 7702 delegation indicator, so `permit`-style contracts stop honoring retired keys without redeployment.
 
-- [EIP-7851](https://eips.ethereum.org/EIPS/eip-7851) (Deactivate a Delegated EOA's Key) — system contract where a 7702-delegated EOA can schedule an irreversible deactivation of its ECDSA key, finalized after a 7-day cancellation window. Once finalized, block processing, the transaction pool, and future 7702 authorizations all reject signatures from the deactivated key.
-- [EIP-8151](https://eips.ethereum.org/EIPS/eip-8151) (Private Key Deactivation Aware `ecRecover`) — modifies the `ecRecover` precompile to return 32 zero bytes for keys deactivated under EIP-7851, so immutable contracts that rely on `ecRecover` for authorization (most visibly ERC-2612 `permit`) stop honoring deactivated keys without having to be redeployed. Requires EIP-7851.
-- [EIP-8164](https://github.com/prestwich/EIPs/blob/48a93b9a83d8cb3d78a983e4f9f60460651574ab/EIPS/eip-8164.md) (Native Key Delegation for EOAs) — extends EIP-7702's `0xef01XX` designator space with `0xef0101` for Ed25519 native keys and a new tx type `0x05`. Once installed, all ECDSA paths are protocol-rejected for the account; unlike EIP-7851 no prior 7702 delegation is required, so it reaches the codeless EOA population. The crafted-signature creation path produces accounts whose ECDSA key never existed, a cryptographic guarantee of rootlessness rather than a procedural one.
+Two open EIP-8141 PRs complete the pairing: #12506 would let default code run `SETCODEFROM` from a SENDER frame so a codeless EOA can migrate in one frame transaction, and #12505 would stop protocol-validated signatures from authorizing for signers that adopted code. nezu511 showed (post #179) that EIP-8151 makes `ecrecover` a code-dependent read the 8141 mempool does not yet track.
 
-EIP-8164 is currently specced as a *parallel track* to EIP-8141: `0xef0101` accounts have no code execution, so they cannot run EIP-8141 default code or originate frame transactions. The EIP defers a future combined designator that would make the two composable. This is likely the last stage before full migration: all preceding infrastructure (PQ auth, key rotation, mempool protection) must be proven before the ECDSA fallback can be safely removed protocol-wide.
+[EIP-7851](https://eips.ethereum.org/EIPS/eip-7851), now "Code-Controlled EOA Delegation", covered 7702-delegated EOAs and was declined for Hegotá. [EIP-8164](https://github.com/prestwich/EIPs/blob/48a93b9a83d8cb3d78a983e4f9f60460651574ab/EIPS/eip-8164.md) (Native Key Delegation) remains a parallel track: its `0xef0101` Ed25519 accounts run no code, so they cannot originate frame transactions.
 
-**Delivers**: permanent removal of ECDSA authority for 7702-delegated EOAs (EIP-7851/EIP-8151) and any EOA via Ed25519 migration (EIP-8164). **Does not deliver**: a composable EIP-8141 + EIP-8164 path, recovery for lost PQ keys, or protocol-wide ECDSA removal.
+**Delivers**: a scheduled-fork path to retire ECDSA authority for any EOA by adopting code that frames can drive. **Does not deliver**: recovery for lost PQ keys, protocol-wide ECDSA removal, or a composable EIP-8164 path.
 
 ---
 
@@ -137,11 +135,11 @@ The [three-gates analysis](/mempool-strategy#privacy-pools-three-gates) identifi
 
 | Stage | Component | Status | Depends on |
 |---|---|---|---|
-| 1 | Account decoupling from ECDSA | EIP-8141 (Draft) | - |
-| 2 | PQ precompiles and opcodes | Research (EIP-8051, EIP-8052) | Stage 1 |
+| 1 | Account decoupling from ECDSA | EIP-8141 (Draft, SFI for Hegotá) | - |
+| 2 | PQ precompiles, aggregation, and authenticators | EIP-8288 and EIP-8397 merged; EIP-8051, EIP-8052 research | Stage 1 |
 | 3 | Ephemeral key rotation | Research ([ethresear.ch](https://ethresear.ch/t/achieving-quantum-safety-through-ephemeral-key-pairs-and-account-abstraction/24273)) | Stages 1, 2 |
 | 4 | Encrypted mempools | EIP-8184 (Draft) | Stage 1 |
-| 5 | Complete secp256k1 revocability | EIP-7851, EIP-8151, EIP-8164 (all Draft; EIP-8164 currently parallel to EIP-8141, not yet composable) | Stages 1-4 |
+| 5 | Complete secp256k1 revocability | EIP-8298 + EIP-8151 (CFI for Hegotá); EIP-8164 Draft and parallel to EIP-8141 | Stages 1-4 |
 | 6 | Native PQ transactions | [Strawmap](https://strawmap.org/) target (end of 2029) | Stages 1-5 |
 | 7 | Private L1 settlement | Research direction | Stages 1-6 |
 

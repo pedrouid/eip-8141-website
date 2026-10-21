@@ -852,9 +852,9 @@ An implementation-driven audit propagated the repaired signatures-list and gas m
 
 - **Opcode set**: adds `SIGDATACOPY (0xb5)` for copying `ARBITRARY` witness bytes.
 - **SIGPARAM**: now has a static two-item input and exposes metadata plus arbitrary-witness length only.
-- **Sibling interaction**: the assigned byte collides with EIP-8272's current `RECENTROOTREFLOAD (0xb5)` assignment.
+- **Sibling interaction**: the assigned byte collided with EIP-8272's then-current `RECENTROOTREFLOAD (0xb5)` assignment.
 
-**Key review discussion**: the change responds to repeated implementation concern about dynamic stack arity. It merged without a recorded review objection, but the sibling collision remains unresolved as of August 20.
+**Key review discussion**: the change responds to repeated implementation concern about dynamic stack arity. It merged without a recorded review objection, and the sibling collision lasted until EIP-8272 moved its opcode to `0xb6` (#12220, Aug 31) and then removed it (#12281, Sep 4).
 
 **Significance**: This adds a seventh EIP-8141 opcode and changes the contract interface used by every custom signature verifier.
 
@@ -870,29 +870,204 @@ An implementation-driven audit propagated the repaired signatures-list and gas m
 
 **Significance**: This changes both deploy-frame capabilities and public-mempool validation policy while narrowing the ban to actual inclusion-time dependencies.
 
+## Frame-Entry Access and Call-Frame Scoping — August 20, 2026
+
+*gurukamath — PRs #12211 and #12212; Marchhill — PR #12157; all merged August 20, 2026*
+
+- **Frame model**: the resolved target's EIP-2929 warm/cold access is charged from the frame's execution budget at frame entry, before the value balance check and before dispatch, whether the target runs contract code, a 7702 delegation, or default code (#12211).
+- **Default code**: has no execution gas of its own beyond that entry charge. A default-code `VERIFY` frame with `limits.execution = 0` is now invalid; a separate codeless sponsor pays the 2,600-gas cold charge on first touch.
+- **Warm state**: the separate "payer warms when `APPROVE` sets it" rule is deleted because the payer is always the executing frame's target and was already charged at entry.
+- **APPROVE**: every precondition failure, and any gas-pool exhaustion, reverts or halts only the current EVM call frame, not the whole 8141 frame (#12212).
+- **Dispatch**: an active precompile targeted by a frame is called as an ordinary call would call it, before the default-code check (#12157). Previously precompiles shared the empty code hash and silently took the default-code path.
+
+**Key review discussion**: #12211 and #12212 came from client divergence on `gas_used.execution` and merged same-day with lightclient's approval. #12157 shrank under review: lightclient questioned indexing on execution-specs behavior, AnkushinDaniil asked for a "VERIFY targeting a precompile is always invalid" clause, and gurukamath showed a no-scope VERIFY frame need not fail, so that sentence was dropped before merge.
+
+**Significance**: Consensus-visible gas and validity changes that make sponsorship pricing neutral between codeless and contract payers ("protocol-defined evaluation is an optimization, never a pricing change").
+
+## Uniform Floor and Pre-Refund Block Gas — August 24, 2026
+
+*ilitteri — PR #12209, merged August 21, 2026; AnkushinDaniil — PR #12226, merged August 24, 2026*
+
+- **Calldata floor**: `floor_tokens_in(data) = len(data) * 4`, so the floor charges a uniform 64 gas per byte as in EIP-7976 instead of the weighted 16/64 the text had drifted to (#12209). The standard intrinsic stays weighted.
+- **Block accounting**: `block_execution_gas = max(gas_used_before_refund - tx_state_gas, calldata_floor_gas)`; the block counts execution gas before the EIP-3529 refund while the payer still pays post-refund `gas_used` (#12226).
+- **Requires**: adds EIP-7778.
+
+**Key review discussion**: both fixes aligned the EIP with execution-specs and ethrex. lightclient approved #12226 with "Good catch": frame transactions had reopened the refund-based block-limit bypass EIP-7778 closes for every other type.
+
+**Significance**: Changes consensus block-gas accounting and the `requires` header.
+
+## Scheduled for Inclusion in Hegotá — August 27, 2026
+
+*nixorokish — PR #12251 (EIP-8081), merged August 27, 2026*
+
+- **Governance**: moves EIP-8141 from Considered for Inclusion to Scheduled for Inclusion in the Hegotá meta-EIP, alongside EIP-7805 (FOCIL).
+- **Caveat recorded in the PR**: AA will ship in Hegotá "and the specific implementation may change, including EIP number."
+- **Process consequence**: under EIP-7723, an SFI EIP must ship in the upgrade's devnets with an execution-specs implementation and tests, and later spec changes must arrive with matching execution-specs updates.
+
+**Key review discussion**: the decision came from ACDE #244, where Nethermind, ethrex, and Geth supported SFI for PQ adoption and the EIP-8130/EIP-8141 authors agreed to weekly AA calls, with a Devcon deadline, to reach a shared transaction type or interop. abcoathup's follow-up PR #12255, which would have labelled FOCIL and EIP-8141 as Hegotá "headliners" in the meta-EIP, drew poojaranjan's objection that headliners are a prioritization decision rather than an EIP-7723 stage, and closed Oct 8 without merge.
+
+**Significance**: The largest governance step since CFI on Apr 30. EIP-8141 is no longer a candidate; it is the scheduled native-AA slot, with the exact shape still open.
+
+## Sibling Identifier Reconciliation — August 31, 2026
+
+*AnkushinDaniil — PRs #12219 and #12220, merged August 31, 2026*
+
+- **EIP-8250**: moves `TXPARAM_LEGACY_NONCE` off `0x0C` (now EIP-8141's `TXPARAM_STATE_GAS_LEFT`); the keyed-nonce block occupies `0x0D-0x10`.
+- **EIP-8272**: moves `RECENTROOTREFLOAD` from `0xb5` to `0xb6`, resolving the collision with EIP-8141's `SIGDATACOPY`.
+
+**Key review discussion**: AnkushinDaniil's family-wide registry PR #12253 proposed a normative table of opcodes, modes, and selectors inside EIP-8141. lightclient declined it on Oct 7 because a central table "can still easily conflict" with the individual EIPs; per-EIP fixes such as these, plus the mode-set rule in #12453, replaced it.
+
+## VOPS Profiles for FOCIL — September 1, 2026
+
+*soispoke — PR #12110 (EIP-8369), merged September 1, 2026*
+
+- **Profiles**: Profile 1 checks ordinary validity at end of payload; Profile 2 replays a bounded validation prefix at a builder-claimed index with its own sender/payer storage rules.
+- **Mempool vs FOCIL**: clients use EIP-8141's storage rule for admission and the Profile 2 rule only for inclusion-list eligibility.
+- **Activation**: transport for the claimed index is a prerequisite. The EIP went PFI for Hegotá on Sep 2.
+
+**Key review discussion**: jochem-brouwer approved after two change-request rounds; ethrex implementation questions forced the mempool/FOCIL distinction. Marchhill's open #12394 (EIP-7805) and #12396 (EIP-8369) would move binding Profile 2 budgets and replay into FOCIL itself. Separately, raxhvl's #12276 (merged Sep 1) removed a redundant per-frame state-limit check, and soispoke's EIP-8250 #12279 (Sep 2) charged keyed-nonce first use as 97,920 state gas.
+
+## Recent Roots Move to a Canonical Frame — September 4, 2026
+
+*soispoke — PR #12281 (EIP-8272), merged September 4, 2026; PR #12302, merged September 7, 2026*
+
+- **Envelope**: removes the `recent_root_references` field. EIP-8272 now adds "no change to the FrameTx envelope and no new opcode".
+- **Opcode set**: deletes `RECENTROOTREFLOAD`, so `0xb6` frees up again.
+- **Frame model**: a canonical `recent_root_verify` VERIFY frame targeting `RECENT_ROOT_ADDRESS` carries 1 to 16 packed `(source_id, slot, root)` tuples; in the public mempool it sits first, or second after `expiry_verify`.
+- **Mempool**: #12302 restores the frame's execution budget to `MAX_VERIFY_GAS`.
+
+**Key review discussion**: AnkushinDaniil objected that Nethermind was already "SFI'd and ready on the envelope+opcode model" and that a CALL costs more than a native read; soispoke conceded "we might have merged this PR too soon", while lightclient held that "the bar should be quite high to change protocol objects". Measured overhead was about 160 gas per reference. chugarchugarr and AnkushinDaniil then argued canonicalization changes how validation work is evaluated, not whether it counts, producing #12302. The superseded runtime PR #12131 closed the same day.
+
+**Significance**: The first sibling to retreat from envelope and opcode changes to a canonical-contract frame, the same pattern EIP-8141 uses for expiry.
+
+## EIP-8288 Merged — September 9, 2026
+
+*vbuterin, Thomas Coratger — PR #11772, merged September 9, 2026; renamed by PR #12327, September 12*
+
+- **Frame model**: adds `DEP_VERIFY_FRAME_MODE` (later moved to `4`), a non-executed frame whose data lists 96-byte `(scheme, data_hash, verification_key_hash)` dependencies, capped at 256 per frame and deduplicated per transaction and per block (#12308).
+- **Block header**: adds `recursive_stark = [stark_proof, block_deps_hash]`, verified against a fixed aggregated verification key.
+- **Mempool**: wrappers carrying direct proofs or a recursive STARK are rebroadcast every 1,000 ms with recursive aggregation; per-transaction signature and STARK limits are mempool rules.
+- **Gas**: `LEANSPHINCS_SCHEME` costs 3,000 and `LEANSTARK_SCHEME` 30,000 per dependency.
+- **Title**: renamed "In-mempool signature and proof aggregation" because frame modes are "an implementation detail".
+
+**Key review discussion**: jochem-brouwer approved after two change-request rounds. b-wagn's July recursive-soundness concern was not fixed inside the EIP: vbuterin argued a depth counter belongs in the `verifyLeanSTARK` data type because it "would affect all usages of recursive STARK aggregation". The EIP lists recursive-STARK soundness as an explicit trust assumption. Post-merge, #12309 moved the mode from 3 to 4 to avoid EIP-7906, #12417 bound `block_deps_hash` to the circuit digest and reserved `LEANSTARK_SCHEME` until defined (so only leanSPHINCS is usable today), #12439 moved aggregation gas into each transaction's intrinsic cost, #12325/#12326 gave DEP_VERIFY frames receipts and excluded them from batches, and #12435 lets a zero `data_hash` stand for the signature hash. Proof placement (#12479 body vs #12549 payload) and FOCIL proofs (#12475) remain open.
+
+**Significance**: The fourth compose-by-requires sibling to merge and the first to add a frame mode and a block-header field. It is not tracked in the Hegotá meta-EIP.
+
+## Producer Eviction Bound and EIP-7976 Dependency — September 29, 2026
+
+*AnkushinDaniil — PR #12213; lightclient — PR #12395; both merged September 29, 2026*
+
+- **Mempool**: a block producer SHOULD bound unpaid re-execution of a validation prefix that never approves payment, and MAY evict it after a bounded number of consecutive failed build attempts (#12213). The bound is local policy and should allow transient failures.
+- **Requires**: replaces EIP-7623 with EIP-7976 throughout settlement, rationale, and backwards-compatibility text (#12395, superseding #12360).
+
+**Key review discussion**: lightclient rejected the original MUST ("I don't think this should be a _must_"); the author's reference implementation showed a never-approving prefix re-executed on 20 of 20 blocks. Dependency-set-driven eviction was left unanswered.
+
+## Expiry Verifier as a Deployed Contract — October 6, 2026
+
+*lightclient — PR #12387, merged October 6, 2026*
+
+- **Constants**: `EXPIRY_VERIFIER` changes from `address(0x8141)` to `0x81413f0cF12e9b6a49B1D0439E081c577D57FfFf`.
+- **Deployment**: the verifier is no longer installed at fork activation; it is an ordinary contract deployed by a keyless (Nick's-method) pre-EIP-155 transaction, giving the same address on every chain. Runtime bytecode is unchanged.
+- **Mempool**: direct evaluation still requires the runtime at `EXPIRY_VERIFIER` to match the canonical code.
+- **EIP-8266**: drops its reference to the verifier's activation install.
+
+**Key review discussion**: the PR body says the verifier "is not special in any way beyond the public mempool recognizing it." It closes the expiry-design debate from August: lightclient called the activation install "really just a stop-gap" on Marchhill's #12203 (closed Aug 24), and closed nerolation's draft #12198 (expiry as a frame mode) on Sep 29 because consensus was "to keep as canonical verifier". EIP-8250 #12440 and EIP-8272 #12443 (Oct 8) copied the pattern, so no frame-family contract now changes state at activation. The spec does not state behavior before the deployment transaction lands.
+
+**Significance**: Changes a core constant and the deployment mechanism, and removes the last activation-time state change from the frame family.
+
+## Extensible Mode Set — October 7, 2026
+
+*lightclient — PR #12453, merged October 7, 2026*
+
+- **Static validity**: `assert frame.mode < 3` becomes `assert frame.mode in (DEFAULT, VERIFY, SENDER)`. An EIP that adds a mode adds its value to this set.
+- **Family assignments**: EIP-8288 moves `DEP_VERIFY` to mode `4` (#12309), EIP-7906 adds its assertion mode as `3` and assigns `TXTRACE` and a sibling opcode from `0xb6` (#12454), and EIP-8209 later moves `COMMIT`/`REVEAL` to `5`/`6` (#12509, Oct 15).
+- **Settlement**: EIP-3298 #12455 removes the EIP-3529 refund cap from frame-transaction settlement when both EIPs activate.
+
+**Key review discussion**: extension EIPs had patched the numeric bound differently (`< 4` in EIP-7906, `<= DEP_VERIFY_FRAME_MODE` in EIP-8288), and a numeric bound would admit modes the enabling fork never defined. The per-EIP set replaced the closed central registry #12253.
+
+**Significance**: Defines how every mode-adding sibling extends EIP-8141.
+
+## Approval-Context Rollback — October 8, 2026
+
+*soispoke — PR #12458, merged October 8, 2026*
+
+- **Journaling**: `payer` and `sender_approved` are journaled with state-gas ownership and receipt state-gas changes; reverting a call, frame, or atomic batch restores all of them.
+- **Security**: fixes a path where `APPROVE` in a nested call that later reverted rolled back nonce and `max_cost` collection but left `payer` set, so settlement refunded uncollected ETH and the nonce could be reused.
+
+**Key review discussion**: lightclient approved ("Good catch."). EELS already rolled back; an ethrex devnet branch did not.
+
+**Significance**: A one-line consensus fix for an ETH-minting and nonce-reuse bug, the most serious correctness issue found since SFI.
+
+## Named Parameters and the Validation Prefix — October 9, 2026
+
+*spencer-tb — PRs #12469 and #12471, merged October 9, 2026*
+
+- **Introspection**: names all 29 parameters (`TXPARAM_*`, `FRAMEPARAM_*`, `SIGPARAM_*`) without changing values (#12469).
+- **Behavior**: defines the **validation prefix** as the frames up to and including the first frame after whose execution `payer` is set, and the **execution body** as the rest. A frame that sets `payer` and then reverts does not end the prefix, the prefix never ends inside an atomic batch, and a transaction with no payer is invalid (#12471).
+- **Mempool**: replaces its local definition with a pointer to Behavior.
+
+**Key review discussion**: both align with execution-specs naming and were suggested by EELS maintainers; lightclient approved. EIP-7906's assertion rollback point now cites the definition (#12516). Separately, nerolation's EIP-8077 #12139 (merged the same day) defines announcement source and nonce for frame transactions under EIP-8250.
+
+**Significance**: Gives sibling EIPs and the mempool a consensus-grade boundary to reference.
+
+## Frame Authenticator Signatures — October 14, 2026
+
+*leekt — PR #12244 (EIP-8397), merged October 14, 2026*
+
+- **Signature schemes**: adds `AUTHENTICATOR = 0x03`; `signer` is an authenticator contract and `signature = key_id || proof`.
+- **Verification**: the protocol calls `authenticate(digest, proof)` in a state-independent context with a fixed 50,000-gas budget (52,600 total per entry) and requires the claimed `key_id`.
+- **Introspection**: `SIGPARAM(0x04)` returns `key_id`; raw proof bytes stay hidden.
+- **Mempool**: two authenticator entries exceed `MAX_VERIFY_GAS`, so sender-plus-sponsor use is consensus-valid but not public-mempool eligible.
+
+**Key review discussion**: nerolation argued that exposing proofs through `SIGDATACOPY` would break aggregation, so `key_id` moved to a new `SIGPARAM` index. The `authenticate(bytes32,bytes)` interface is ABI-identical to EIP-8130's `IAuthenticator`. jochem-brouwer approved.
+
+**Significance**: The first sibling to extend EIP-8141's signature-scheme namespace, and a protocol bridge between frame accounts and Keystore-style authenticators.
+
+## Frame-Family Extensions Settle — October 15-20, 2026
+
+*AnkushinDaniil, nerolation, lightclient — EIP-8209, EIP-8250, and EIP-7906 PRs, merged October 15-20, 2026*
+
+- **EIP-8209**: moves `COMMIT`/`REVEAL` to modes `5`/`6` and rewrites its frames into the current EIP-8141 layout (#12509); a REVEAL transaction pays from escrow without a payer (#12539).
+- **EIP-8250**: `nonce_seq == 2**64 - 1` with non-empty keys marks single-use keys, and the legacy selector becomes `nonce_keys == []` (#12511); keys are priced at 12,100 access gas and recorded in the block access list (#12457, Oct 8).
+- **EIP-7906**: renames its frame mode `POST_TX` to `ASSERT` (#12528, Oct 16) and removes `TXDIFF`, leaving `TXTRACE (0xb6)` and `EVENTDATACOPY (0xb7)` (#12530, Oct 20). A failed assertion rolls the execution body back to the end of the validation prefix; the transaction stays valid and pays.
+- **EIP-8288**: a zero `data_hash` stands for the transaction signature hash (#12435).
+
+**Key review discussion**: lightclient renamed the mode because 8141 modes are single words describing what happens. forshtat noted EIP-8209 "was never proposed for Hegota", so its update was alignment rather than scheduling. The single-use nonce form came out of GottfriedHerold's Bloom-filter nonce proposal #12352, which nerolation chose not to adopt as a separate type.
+
 ## Active/Open PRs
 
-*As of August 20, 2026.*
+*As of October 21, 2026.*
 
 ### Base EIP-8141
 
-- **[#12041](https://github.com/ethereum/EIPs/pull/12041), canonical paymaster bytecode** (Marchhill): assembled reference runtime, storage layout, timelocked admin operations, and pinned code hash; awaiting author review.
-- **[#12157](https://github.com/ethereum/EIPs/pull/12157), precompile frame dispatch** (Marchhill): clarifies routing, value charges, and why a precompile-targeted VERIFY frame cannot approve.
-- **[#12160](https://github.com/ethereum/EIPs/pull/12160), validation dependency set** (AnkushinDaniil): enumerates what clients index for targeted revalidation; lightclient questions whether this belongs in the EIP.
-- **[#12162](https://github.com/ethereum/EIPs/pull/12162), validation-stable concurrency** (AnkushinDaniil): relaxes the sender cap for a narrow stable class; review warns against privileging protocol-nonce accounts.
-- **[#12198](https://github.com/ethereum/EIPs/pull/12198), expiry as a frame mode** (nerolation): replaces the special-target VERIFY shape with a fourth mode and updates EIP-8266/EIP-8272.
-- **[#12203](https://github.com/ethereum/EIPs/pull/12203), expiry-verifier nonce** (Marchhill): states that activation installs code without changing the existing nonce.
+- **[#12502](https://github.com/ethereum/EIPs/pull/12502), commit to elided signature lengths** (lightclient, draft): replaces an empty-`msg` signature's raw bytes with their RLP-encoded length in `compute_sig_hash` and prices elided bytes by length alone, so the payer's charge is fixed by the signed hash. Answers brettf's post #167 padding-grief question; on the Breakout #7 agenda for merge. AnkushinDaniil asks how carried lengths interact with EIP-8288 aggregation.
+- **[#12414](https://github.com/ethereum/EIPs/pull/12414), use `max_fee` to bound cost** (lightclient, draft): replaces the three fee fields with `[max_fee, max_priority_fee_per_gas]`, an EIP-7999-style wei budget covering execution, state, and blob gas, answering aelowsson's post #172. Contested at Breakout #7 over EIP-7999 complexity; AnkushinDaniil notes `TXPARAM(0x06)` would depend on base fee while `BASEFEE` is banned in validation.
+- **[#12486](https://github.com/ethereum/EIPs/pull/12486), EIP-1559 fee validity and `effective_gas_price`** (AnkushinDaniil, draft): defines rules the spec uses but never states; to be closed if #12414 lands.
+- **[#12559](https://github.com/ethereum/EIPs/pull/12559), price frame and signature entries at the floor** (nerolation, draft, opened Oct 21): charges the encoded length of every frame and signature entry at 64 gas per byte, closing a roughly 3x block-filling gap from empty entries. Conflicts textually with #12502.
+- **[#12505](https://github.com/ethereum/EIPs/pull/12505), check signer key authority** (Marchhill): protocol secp256k1/P256 signatures are valid only if the signer has empty code or a 7702 delegation, so adopting code retires the key; adds EIP-8038 pricing for signer reads. Non-author approval only.
+- **[#12506](https://github.com/ethereum/EIPs/pull/12506), set code from default code in SENDER mode** (AnkushinDaniil): a selector in default code runs EIP-8298 `SETCODEFROM` so a codeless EOA can adopt regular code in place; supersedes the closed frame-flag design #12421 per lightclient's suggestion. Pairs with #12505.
+- **[#12321](https://github.com/ethereum/EIPs/pull/12321), early rejection and payer revalidation** (sm-stack): reorders admission so cheap checks run before simulation, makes payer balance changes accounting-only, and drops pending transactions whose codeless payer acquires code.
+- **[#12301](https://github.com/ethereum/EIPs/pull/12301), `MAX_VERIFY_GAS` as a shared floor** (AnkushinDaniil): nodes must not reject validation work at or below 100,000 but may relay more; lightclient was skeptical at Breakout #6.
+- **[#12494](https://github.com/ethereum/EIPs/pull/12494), transient storage and deploy targets in trace rules** (Marchhill): allows `TSTORE`/`TLOAD` explicitly and requires a non-delegated deploy target. Small and reviewed.
+- **[#12537](https://github.com/ethereum/EIPs/pull/12537), explain refunds and block limits** (soispoke): wording only, consistent with #12226. Reviewed.
+- **[#12041](https://github.com/ethereum/EIPs/pull/12041), canonical paymaster bytecode** (Marchhill): 355-byte assembled runtime with timelocked admin and a pinned code hash. No author review since July; #12328 and #12330 closed in its favor.
+- **[#12252](https://github.com/ethereum/EIPs/pull/12252), `valid_after` in the expiry verifier** (nerolation, draft): grows expiry data to 16 bytes; idle since Aug 27 and conflicting after #12387.
+- **[#12236](https://github.com/ethereum/EIPs/pull/12236), move the mode table** (raxhvl): editorial; conflicting.
 
 ### Sibling and Related EIPs
 
-- **[#11772](https://github.com/ethereum/EIPs/pull/11772), EIP-8288 PQ/STARK aggregation** (vbuterin, Thomas Coratger): open with recursive-proof and admitted-set completeness questions.
-- **[#12039](https://github.com/ethereum/EIPs/pull/12039), EIP-8250 keyed concurrency** (soispoke): permits distinct nonzero nonce keys to have concurrent pending transactions; approved but unmerged.
-- **[#12047](https://github.com/ethereum/EIPs/pull/12047), EIP-7819 trailing data** (shemnon): adds immutable delegation data and an ML-DSA/EIP-8141 validation example.
-- **[#12075](https://github.com/ethereum/EIPs/pull/12075), EIP-8361 Transaction Validity Proofs** (Marchhill): mempool-layer STARK proofs for validation prefixes; editor review and CI cleanup remain.
-- **[#12077](https://github.com/ethereum/EIPs/pull/12077), EIP-7793 TXINDEX** (Marchhill): uses a frame guard for paid positional enforcement; `TXINDEX` remains banned in validation.
-- **[#12110](https://github.com/ethereum/EIPs/pull/12110), EIP-8369 VOPS Profiles** (soispoke): distinguishes mempool and FOCIL checks; claimed-index transport is an activation prerequisite.
-- **[#12131](https://github.com/ethereum/EIPs/pull/12131), EIP-8272 recent-root runtime** (AnkushinDaniil): moves bytecode toward geas/sys-asm and synthetic deployment; the `0xb5` collision remains unresolved.
-- **[#12139](https://github.com/ethereum/EIPs/pull/12139), EIP-8077 frame source/nonce** (nerolation): clarifies composition with EIP-8141 and EIP-8250; awaiting author review.
+- **EIP-8288 follow-ups**: proof placement in the block body ([#12479](https://github.com/ethereum/EIPs/pull/12479), AnkushinDaniil) versus a separate payload field ([#12549](https://github.com/ethereum/EIPs/pull/12549), nerolation); authenticated FOCIL dependency proofs ([#12475](https://github.com/ethereum/EIPs/pull/12475)) and bounded hash-only wrappers ([#12473](https://github.com/ethereum/EIPs/pull/12473)), both Marchhill; DEP_VERIFY placement ([#12324](https://github.com/ethereum/EIPs/pull/12324), ilitteri), normative circuit properties ([#12323](https://github.com/ethereum/EIPs/pull/12323)), calldata-floor coverage ([#12510](https://github.com/ethereum/EIPs/pull/12510)), and zero-`data_hash` reservation ([#12518](https://github.com/ethereum/EIPs/pull/12518)). Networking companion EIP-8437 ([#12423](https://github.com/ethereum/EIPs/pull/12423)) adds eth/73 proof-wrapper messages.
+- **[#12538](https://github.com/ethereum/EIPs/pull/12538), EIP-8266 under EIP-8250** (AnkushinDaniil): after #12511 the expiring-nonce sentinel has no encoding when both EIPs ship; the PR makes the composition normative.
+- **[#12039](https://github.com/ethereum/EIPs/pull/12039), EIP-8250 keyed concurrency** (soispoke): idle since Jul 30; the spec still keeps one pending transaction per sender.
+- **[#12352](https://github.com/ethereum/EIPs/pull/12352) and [#12467](https://github.com/ethereum/EIPs/pull/12467), EIP-8250 binary nonces**: effectively superseded by the single-use form in #12511 but still open.
+- **[#12310](https://github.com/ethereum/EIPs/pull/12310), EIP-8272 public-mempool scope** (soispoke).
+- **[#12304](https://github.com/ethereum/EIPs/pull/12304), EIP-7906 exempt flag** (chiranjeev13): a flag bit so a sponsor's ERC-20 repayment survives an `ASSERT` rollback; forshtat opposes adding frame flags for unsettled mempool rules.
+- **[#12394](https://github.com/ethereum/EIPs/pull/12394) and [#12396](https://github.com/ethereum/EIPs/pull/12396), FOCIL Profile 2** (Marchhill): move binding Profile 2 budgets, omission claims, and replay into EIP-7805 and keep EIP-8369 informational.
+- **[#12075](https://github.com/ethereum/EIPs/pull/12075), EIP-8361 Transaction Validity Proofs** (Marchhill): editor nits outstanding; now requires EIP-8288 and EIP-8369.
+- **[#12503](https://github.com/ethereum/EIPs/pull/12503), EIP-8131 frame coverage** (fselmo): would count frames, signatures, and blob hashes by encoded size under the unified content floor.
+- **[#12077](https://github.com/ethereum/EIPs/pull/12077), EIP-7793 TXINDEX** (Marchhill): no reviews.
+- **[#12047](https://github.com/ethereum/EIPs/pull/12047), EIP-7819 trailing data** (shemnon): EIP-7819 was Declined for Inclusion in Hegotá on Sep 14.
 
 ## Rejected/Closed PRs
 
@@ -1045,3 +1220,37 @@ An implementation-driven audit propagated the repaired signatures-list and gas m
 ### PRs #12175 and #12176: Paymaster service and gas-estimation RPC drafts (closed August 17)
 
 - Both unsolicited drafts closed within an hour without review. Neither is part of the current EIP or tooling surface.
+
+### PRs #12160, #12162, and #12340: Validation-dependency and concurrency rules (closed August 24 – October 19)
+
+- **#12160**: lightclient called the dependency set "more of an implementation detail"; the author agreed it is not consensus and folded it into #12340.
+- **#12162**: closed in favor of EIP-8250 #12039 after lightclient warned against "a two-tier system" and noted a queue can be invalidated by moving the balance.
+- **#12340**: a sender-keyed Keystore read from VERIFY frames; nerolation asked why the Keystore account should not simply be the sender, and the author closed it once ERC-8403 no longer needed it.
+
+### PRs #12198 and #12203: Expiry redesigns (closed August 24 and September 29)
+
+- **#12203**: lightclient called the fork-time verifier install "really just a stop-gap"; mooted by #12387.
+- **#12198**: lightclient closed the expiry-as-mode draft because consensus was "to keep as canonical verifier".
+
+### PRs #12223 and #12360: Header and bound tweaks (closed August 24 and September 29)
+
+- **#12223**: lightclient rejected bounding `chain_id` to `2**64` because chain IDs "are valid up to 2^256-1"; the execution-specs reference still uses a 64-bit type.
+- **#12360**: closed in favor of #12395, which replaced EIP-7623 with EIP-7976.
+
+### PR #12253: Frame-family registry (closed October 8)
+
+- lightclient preferred assignments in each EIP over "a table of assigned ops" that could still conflict with them; #12453's per-EIP mode set and per-EIP opcode fixes replaced it.
+
+### PRs #12328 and #12330: Canonical-paymaster admission (closed October 7)
+
+- Self-withdrawn: egress cannot be decided by a code scan, and reorg depth is per node, so neither could define canonical status consistently. Work continues in #12041.
+
+### PRs #12214, #12421, and #12512: Value legs, set-delegation, and byte pricing (closed October 14 – 19)
+
+- **#12214**: co-signer-funded value legs closed without review.
+- **#12421**: lightclient preferred a default-code `SETCODEFROM` path over a new frame flag; continued as #12506.
+- **#12512**: nerolation would "not change it for frames only"; a uniform byte price belongs in a separate all-transaction EIP.
+
+### PR #12255: Hegotá headliner labels (closed October 8)
+
+- poojaranjan objected that headliners are a prioritization decision, not an EIP-7723 stage; the PR never received a meta-EIP author review.

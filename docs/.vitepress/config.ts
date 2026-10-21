@@ -152,7 +152,8 @@ export default defineConfig({
         text: "Alternatives",
         items: [
           { text: "EIP-8175: Composable Transaction", link: "/eip-8175" },
-          { text: "EIP-8130: AA by Account Configuration", link: "/eip-8130" },
+          { text: "EIP-8130: Keystore Accounts", link: "/eip-8130" },
+          { text: "EIP-8430: AA Transaction Type", link: "/eip-8430" },
           { text: "EIP-8202: Scheme-Agile Transactions", link: "/eip-8202" },
           { text: "EIP-8223: Contract Payer Transaction", link: "/eip-8223" },
           { text: "EIP-8224: Counterfactual Transaction", link: "/eip-8224" },

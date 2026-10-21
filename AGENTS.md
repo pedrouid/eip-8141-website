@@ -24,7 +24,8 @@ This repo tracks the evolution of EIP-8141 (Frame Transaction). It is a VitePres
 │   ├── mempool-strategy.md            # Two-tier mempool architecture, VOPS extension, merkle escape hatch, no-relayers
 │   ├── vops-compatibility.md          # VOPS compatibility (validation state, state growth, trilemma, witnesses)
 │   ├── competing-standards.md         # Comparative analysis across all alternative proposals
-│   ├── eip-8130.md                    # Alternative: Account Abstraction by Account Configuration (Coinbase/Base)
+│   ├── eip-8130.md                    # Alternative: Keystore Accounts (Coinbase/Base; formerly AA by Account Configuration)
+│   ├── eip-8430.md                    # Alternative: AA Transaction Type (split out of EIP-8130, Coinbase/Base)
 │   ├── eip-8175.md                    # Alternative: Composable Transaction (rakita)
 │   ├── eip-8202.md                    # Alternative: Scheme-Agile Transactions (Giulio2002, benaadams)
 │   ├── eip-8223.md                    # Complementary: Contract Payer Transaction (static sponsorship)
@@ -54,7 +55,7 @@ This repo tracks the evolution of EIP-8141 (Frame Transaction). It is a VitePres
 |---|---|---|
 | **Spec** | How EIP-8141 works and how it got here | Current Spec, Feedback Evolution, Original Spec, Merged Changes, Original vs Latest |
 | **Topics** | Analytical deep-dives beyond the spec itself | EOA Support, PQ Roadmap, Developer Tooling, Mempool Strategy, VOPS Compatibility, Competing Standards |
-| **Alternatives** | Per-proposal pages for each alternative/complementary EIP | EIP-8130, EIP-8175, EIP-8202, EIP-8223, EIP-8224, EIP-XXXX (Tempo-like) |
+| **Alternatives** | Per-proposal pages for each alternative/complementary EIP | EIP-8130, EIP-8430, EIP-8175, EIP-8202, EIP-8223, EIP-8224, EIP-XXXX (Tempo-like) |
 | **Resources** | Reference material, index, Q&A | FAQ, Glossary, Appendix |
 
 - `appendix.md` is always **last** in the Resources group

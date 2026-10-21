@@ -91,6 +91,6 @@ EIP-8141 introduces seven new opcodes that give frame transactions their power:
 | `FRAMEDATACOPY` | Copies frame data to memory. Bulk version of `FRAMEDATALOAD` for larger payloads. |
 | `FRAMEPARAM` | Reads frame-level metadata (mode, flags, resolved target). Enables frame code to introspect its own execution context. |
 | `SIGPARAM` | Reads signature-list metadata and `ARBITRARY` witness length. |
-| `SIGDATACOPY` | Copies `ARBITRARY` witness bytes for custom verifiers. Its current `0xb5` assignment collides with EIP-8272. |
+| `SIGDATACOPY` | Copies `ARBITRARY` witness bytes for custom verifiers with a static stack shape. |
 
 `APPROVE` is the central innovation: it's how account code tells the protocol "I've verified this transaction, proceed." The other opcodes give frame code access to transaction, frame, and signature context it needs to make that decision.

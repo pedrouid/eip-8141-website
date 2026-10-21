@@ -18,11 +18,11 @@ Ordered steps within a single transaction. Each frame has a mode - `VERIFY` (aut
 
 **1.4. Is EIP-8141 live on mainnet?**
 
-No. It is a draft EIP under active development targeting a future hard fork. [Track progress on GitHub →](https://github.com/ethereum/EIPs/pulls?q=is%3Apr+8141)
+No. It is a draft EIP Scheduled for Inclusion in the Hegotá upgrade (Aug 27) and running on frames devnets. [Track progress on GitHub →](https://github.com/ethereum/EIPs/pulls?q=is%3Apr+8141)
 
 **1.5. What new opcodes does it introduce?**
 
-Seven: `APPROVE`, `TXPARAM`, `FRAMEDATALOAD`, `FRAMEDATACOPY`, `FRAMEPARAM`, `SIGPARAM`, and `SIGDATACOPY`. The last opcode's `0xb5` assignment currently conflicts with EIP-8272. [Details →](/current-spec#transaction-structure)
+Seven: `APPROVE`, `TXPARAM`, `FRAMEDATALOAD`, `FRAMEDATACOPY`, `FRAMEPARAM`, `SIGPARAM`, and `SIGDATACOPY` (`0xaa`, `0xb0`-`0xb5`). Sibling EIP-7906 adds two more for `ASSERT` frames. [Details →](/current-spec#transaction-structure)
 
 ---
 
@@ -150,6 +150,14 @@ Yes. ERC-8286 (`requires: 7579, 8141`) merged Jul 28 and standardizes how an ERC
 
 Yes. EIP-8141 requires canonical low-`s` P256 even though `P256VERIFY` accepts high-`s`; wallets must replace high `s` with `SECP256R1N - s`.
 
+**5.11. Is there a standard wallet API for frame transactions?**
+
+ERC-7902 was rewritten on Oct 20 to define EIP-5792 capabilities for frames: paymaster frames, keyed nonces, expiry, recent roots, atomic batches, and `ASSERT` frames. [See Developer Tooling →](/developer-tooling#where-fragmentation-risk-still-lives)
+
+**5.12. Can a frame account use authenticator contracts like EIP-8130's?**
+
+Yes. EIP-8397 (merged Oct 14) adds an `AUTHENTICATOR` signature scheme whose interface matches the EIP-8130 Keystore's authenticators; the account's VERIFY frame decides which to trust.
+
 ---
 
 ## 6. Post-Quantum Readiness
@@ -160,7 +168,15 @@ The transaction format itself has no ECDSA dependency. Accounts choose their own
 
 **6.2. How does this compare to other proposals?**
 
-EIP-8141 offers the most flexible PQ path (arbitrary account code plus `ARBITRARY` signature witnesses). EIP-8202 now includes native Falcon-512 support (updated from its original ephemeral-k1 design). EIP-8130 requires deploying PQ authenticator contracts and getting them into the canonical authenticator set. [Full comparison →](/competing-standards#ecdsa-decoupling)
+EIP-8141 offers the most flexible PQ path (account code, `ARBITRARY` witnesses, EIP-8397 authenticators, EIP-8288 aggregation). EIP-8202 supports Falcon-512 natively; EIP-8430 is secp256k1-only until the EIP-8130 Keystore adds a canonical PQ authenticator. [Full comparison →](/competing-standards#ecdsa-decoupling)
+
+**6.3. Is EIP-8288 signature aggregation part of Hegotá?**
+
+Not yet. EIP-8288 merged Sep 9 as a draft, but it is not tracked in the Hegotá meta-EIP and only leanSPHINCS dependencies are usable until `LEANSTARK_SCHEME` is defined. [See PQ Roadmap →](/pq-roadmap#2-pq-ready-precompiles-and-opcodes)
+
+**6.4. How can an existing EOA retire its ECDSA key?**
+
+The Hegotá path pairs EIP-8298 `SETCODEFROM` (adopt code in place) with EIP-8151 (`ecRecover` ignores keys of accounts with code), both CFI; the account keeps transacting through frames. [See PQ Roadmap →](/pq-roadmap#5-complete-secp256k1-revocability)
 
 ---
 
@@ -184,7 +200,7 @@ Potentially. Mempool health is censorship resistance - if minimal nodes can't va
 
 **7.5. Can a frame transaction expire?**
 
-Yes. PR #11662 (merged May 14) added an expiry-verifier frame: a `VERIFY` frame targeting `address(0x8141)` whose `frame.data` is an 8-byte unix-seconds deadline. The canonical runtime reverts if the deadline has passed, and the public mempool drops the transaction as soon as the deadline is in the past. At most one such frame is valid; public propagation requires it to be first. [Spec details →](/current-spec#expiry-verifier-frame)
+Yes. An expiry-verifier frame is a `VERIFY` frame targeting `EXPIRY_VERIFIER` (`0x81413f0c...FfFf`, a Nick's-method deployment since PR #12387) whose `frame.data` is an 8-byte unix-seconds deadline. The canonical runtime reverts if the deadline has passed, and the public mempool drops the transaction as soon as the deadline is in the past. At most one such frame is valid; public propagation requires it to be first. [Spec details →](/current-spec#expiry-verifier-frame)
 
 **7.6. What's the difference between EXPIRY_VERIFIER and EIP-8266 expiring nonces?**
 
@@ -193,6 +209,14 @@ Yes. PR #11662 (merged May 14) added an expiry-verifier frame: a `VERIFY` frame 
 **7.7. What are the public validation gas caps?**
 
 The validation prefix is capped at 100,000 execution gas including protocol signature checks and 500,000 declared state gas. State gas bounds admitted growth, not simulation work.
+
+**7.8. Is 100,000 verification gas enough?**
+
+Not for privacy withdrawals, which research measured at 211k-351k; devnets run 500k, and open PR #12301 would make 100k a floor rather than a cap. [See Verification Budget →](/mempool-strategy#verification-budget)
+
+**7.9. Is there a public mempool for ERC-20 paymasters and privacy pools?**
+
+Draft ERC-8421, from the ERC-4337 team, defines a stake-and-reputation alternative mempool for frame transactions that exceed the restrictive tier. [See Expansive Mempool →](/mempool-strategy#expansive-mempool-what-develops-in-parallel)
 
 ---
 
@@ -228,15 +252,15 @@ Not through the public mempool or FOCIL. Frames structurally remove relayer trus
 
 **9.1. What are the alternatives to EIP-8141?**
 
-Four competing proposals: EIP-8175 (composable capabilities with programmable fee_auth), EIP-8130 (declared authenticators, no wallet-code execution in validation), EIP-8202 (scheme-agile flat transactions), and a Tempo-like proposal (fixed UX primitives). [Full comparison →](/competing-standards)
+Four competing transaction formats: EIP-8175 (composable capabilities), EIP-8430 (fixed-cost secp256k1 type split from EIP-8130), EIP-8202 (scheme-agile flat transactions), and a Tempo-like proposal. The EIP-8130 Keystore is now complementary. [Full comparison →](/competing-standards)
 
 **9.2. Which is most likely to ship?**
 
-Unclear. EIP-8141 is the most comprehensive but also the most complex. EIP-8130 has strong Base/Coinbase backing. EIP-8175, EIP-8202, and Tempo are earlier stage. [See activity comparison →](/competing-standards#summary)
+On L1, EIP-8141: it is SFI and Hegotá's headliner. On L2, Base lists EIP-8430 for its Everest upgrade, so the two may coexist. [See activity comparison →](/competing-standards#summary)
 
 **9.3. Can EIP-8130 be built on top of EIP-8141?**
 
-In principle yes. Declared authenticators are a subset of what VERIFY frames can do, while the reverse is not true. This is a key argument from EIP-8141 proponents. EIP-8130 authors contest the framing: their case is that a narrower primitive with no wallet-code execution in validation is better suited to performance chains regardless of whether it can be rebuilt on 8141. Both proposals remain active.
+Yes, and it is now the stated plan for its Keystore: since the October split, EIP-8130 names EIP-8141 frame accounts as a consumer, and ETHLabs presented an 8130 account standard built on frames.
 
 **9.4. What is EIP-8223 and how does it relate to EIP-8141?**
 
@@ -246,13 +270,17 @@ A new proposal (PR #11509, Apr 11 2026) for static gas sponsorship via a canonic
 
 A follow-up proposal (PR #11518, Apr 12 2026) for shielded gas funding via fflonk ZK proofs against canonical fee-note contracts. Solves the bootstrap problem of funding a fresh EOA without traceable on-chain links. Composes with EIP-8223 (one-shot bootstrap, then sponsored txs). [See EIP-8224 →](/eip-8224)
 
+**9.6. What happened to EIP-8130?**
+
+On Oct 8 it was cut down to a "Keystore Accounts" authority registry, and its transaction type moved to EIP-8430. [See EIP-8130 →](/eip-8130) and [EIP-8430 →](/eip-8430)
+
 ---
 
 ## 10. Implementation & Timeline
 
 **10.1. Is implementation complexity a concern?**
 
-Yes. Frame transactions touch consensus, mempool policy, p2p propagation, client state management, and wallet infrastructure simultaneously. This breadth is a contributing factor to Glamsterdam delays. [Details →](/vops-compatibility#implementation-complexity)
+Yes. Frame transactions touch consensus, mempool policy, p2p propagation, client state, and wallets at once, and Hegotá is already called the most complex fork on record. [Details →](/vops-compatibility#implementation-complexity)
 
 **10.2. Where can I follow the spec development?**
 
@@ -263,11 +291,11 @@ Yes. Frame transactions touch consensus, mempool policy, p2p propagation, client
 
 **10.3. What is EIP-8141's Hegotá inclusion status?**
 
-It remains Considered for Inclusion (CFI), not Proposed for Inclusion (PFI). ACDE #241 on Jul 16 described it as the native-AA placeholder; no AA-stack proposal was promoted.
+Scheduled for Inclusion (SFI) since Aug 27 (ACDE #244), and confirmed as Hegotá's headliner at ACDE #245. The recorded caveat: the implementation, even the EIP number, may still change.
 
 **10.4. How are frame and signature bytes charged?**
 
-They contribute to intrinsic execution gas and the EIP-7623 calldata floor. Final usage floors the execution dimension, then adds net state gas; `max_gas` also reserves every declared state budget.
+They contribute to intrinsic execution gas and the EIP-7976 calldata floor (a uniform 64 gas per byte). Final usage floors the execution dimension, then adds net state gas; `max_gas` also reserves every declared state budget.
 
 **10.5. What do frame receipt status values mean?**
 
@@ -275,7 +303,7 @@ They contribute to intrinsic execution gas and the EIP-7623 calldata floor. Fina
 
 **10.6. Did the sibling EIPs collide with EIP-8141's introspection assignments?**
 
-Yes. The July selector collisions were fixed, but a new unresolved conflict exists: EIP-8141 `SIGDATACOPY` and EIP-8272 `RECENTROOTREFLOAD` both currently claim opcode `0xb5`.
+They did, and all are resolved: EIP-8272 dropped its `0xb5` opcode, and modes are now a set each sibling extends (PR #12453), with no central registry.
 
 **10.7. How much gas does APPROVE cost?**
 
@@ -284,6 +312,14 @@ Yes. The July selector collisions were fixed, but a new unresolved conflict exis
 **10.8. Can one frame borrow unused gas from another?**
 
 No. Every frame's execution and state pools are isolated, and the two dimensions cannot borrow from each other. Unused budgets are refunded only at settlement.
+
+**10.9. Are there frame-transaction devnets?**
+
+Yes. A frames devnet launched Sep 23; `bogota-devnet-1` now runs EIP-8141 with EIP-8250, EIP-8272, and EIP-7906 on Geth, Nethermind, and ethrex.
+
+**10.10. Which sibling EIPs are in Hegotá?**
+
+EIP-8250, EIP-8272, and EIP-7906 are CFI and EIP-8369 is PFI. EIP-8266, EIP-8288, EIP-8209, and EIP-8397 are not listed in the meta-EIP.
 
 ---
 

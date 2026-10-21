@@ -913,6 +913,12 @@ EIP-8272 made slot identity operationally important, exposing `SLOTNUM` as a sim
 
 Because empty-message raw signature bytes are elided from the signed hash but still billed to the payer, a sender can pad an `ARBITRARY` witness after authorization. Account code can enforce the length through `SIGPARAM`, but the thread leaves open whether the protocol should commit to length or impose a hard bound.
 
+### ACDE #243 Takes Client Positions (External)
+
+*All Core Devs Execution #243 — Aug 13*
+
+Geth championed frames, Nethermind backed them as a headliner after running its own testnet, and Besu, Erigon, and ethrex were supportive or neutral. Base argued EIP-8141 is a breaking account change and pushed EIP-8130 instead; Offchain Labs supported the direction but asked for a guarantor model or static verify frames. The implementation choice was deferred to the Aug 25 AA breakout and ACDE #244.
+
 ### Explicit State Gas Lands (Merged)
 
 *lightclient — PR #12062, submitted Jul 31, merged Aug 13*
@@ -943,4 +949,154 @@ Dynamic stack arity made `SIGPARAM` awkward for interpreters and static tooling.
 
 Review removes `ORIGIN`, `TLOAD`, `TSTORE`, and `BLOBHASH` from the banned list because their values are fixed by the frame or signed payload. It also aligns the deploy-frame rules by allowing `SSTORE` only to the new sender's storage, resolving a direct contradiction between the trace rule and opcode list.
 
-**What to watch next**: resolution of the `0xb5` collision; review of expiry-as-mode PR #12198; whether EIP-8369 gains a claimed-index transport; and whether the canonical paymaster runtime lands.
+**What to watch into Phase 27**: resolution of the `0xb5` collision; review of expiry-as-mode PR #12198; whether EIP-8369 gains a claimed-index transport; and whether the canonical paymaster runtime lands.
+
+---
+
+## Phase 27: Scheduled for Inclusion (Aug 20 – Sep 1)
+
+*Client teams chose frames as Hegotá's native-AA slot while explicitly leaving the final shape open. Review work shifted from adding features to removing client divergence.*
+
+### Entry Pricing Removes Client Divergence (Merged)
+
+*gurukamath, Marchhill — PRs #12211, #12212, #12157, merged Aug 20*
+
+Clients disagreed on execution gas, warmth, and validity for codeless targets and precompiles. Review settled on one principle: protocol-defined evaluation "is an optimization, never a pricing change", so default-code and contract payers pay the same entry access. The precompile fix shrank after gurukamath showed a no-scope VERIFY frame targeting a precompile need not fail.
+
+### Refunds Stop Freeing Block Space (Merged)
+
+*AnkushinDaniil, ilitteri — PRs #12226 and #12209, merged Aug 21-24*
+
+Frame transactions had reopened the refund-based block-limit bypass that EIP-7778 closes for every other type on the same fork; lightclient approved the fix with "Good catch". The companion floor fix brought the EIP text in line with execution-specs, and #12395 later swapped EIP-7623 for EIP-7976 in `requires`.
+
+### Padding Grief Gets a Length Commitment (External)
+
+*matt, brettf — posts #168-170, Aug 24*
+
+matt first suggested committing to a hash of the signature data; brettf showed that is circular because the signer signs the hash. matt agreed committing to the length is the workable fix, which became open PR #12502.
+
+### The 8141-vs-8130 Breakout (External)
+
+*Frame Transaction Breakout #2 — Aug 25*
+
+chunter presented EIP-8130 for Base's planned late-September launch and conceded it cannot approve payment after execution. Offchain Labs asked for pure verification frames by default and an optional guarantor extension. Nethermind, Geth, and ethrex all said L1 should ship primitives rather than enshrine an account model; Nico Consigny warned an enshrined authenticator set creates permanent PQ governance burden. The default path became 8141 on L1 and 8130 on L2s, with a timeboxed convergence attempt and a possible keystore companion for frames.
+
+### SFI at ACDE #244 (Governance)
+
+*nixorokish — PR #12251, merged Aug 27*
+
+Derek reported the authors were pursuing a shared transaction type or, failing that, portable accounts across two types. Vitalik argued for SFI-ing 8141 and refining it, noting it supports hash-based PQ signatures without new precompiles. ethrex objected to private side-channel discussions being presented as outcomes. Ansgar's caveat was accepted: SFI must not be used to resist radical changes, and the PR records that the implementation and even the EIP number may change. abcoathup's headliner-label PR #12255 drew poojaranjan's objection that headliners are not an EIP-7723 stage and later closed.
+
+### Composable Split Proposal (External)
+
+*pedrouid — PR #12248 and Magicians thread 29526, Aug 27*
+
+Pedro proposed decomposing EIP-8130 into a portable keystore, a basic `0x79` transaction, and advanced controls. Editors asked for one EIP per PR and it closed Sep 3, but the same decomposition reappeared in chunter's October split.
+
+### DevNet 0 Freezes (External)
+
+*Frame Transaction Breakout #3 — Sep 1*
+
+The devnet-0 spec froze with Nethermind and ethrex ready and an ethrex public testnet live. lightclient floated moving recent roots into a canonical frame and replacing the signature list with a signature frame; Nethermind measured about 236k gas for one privacy withdrawal against the 100k `MAX_VERIFY_GAS`. EIP-8369 merged the same day after ethrex review forced it to separate mempool and FOCIL storage rules.
+
+**What to watch into Phase 28**: whether recent roots leave the envelope, how the verify budget responds to privacy workloads, and whether EIP-8288 merges with its soundness question open.
+
+---
+
+## Phase 28: Sibling Redesign and Budget Pressure (Sep 2 – Sep 24)
+
+*Siblings moved off envelope fields toward canonical frames, research posts quantified what the restrictive mempool cannot carry, and the companion EIPs reached CFI.*
+
+### Privacy and Concurrency Research (External)
+
+*mmjahanara, AnkushinDaniil, soispoke, GottfriedHerold — ethresear.ch, Sep 2-8*
+
+mmjahanara measured 211,828 gas for a one-note privacy spend and recommended a budget of at least 250k; AnkushinDaniil answered that gas is a poor DoS proxy and opened #12301 to make 100k a floor rather than a cap. soispoke's MATCHA proposed per-sender mempool width earned from finalized gas, and GottfriedHerold's Bloom-filter post asked keyed nonces to tag binary nonces for future VOPS.
+
+### Recent Roots Leave the Envelope (Merged)
+
+*soispoke — EIP-8272 PRs #12281 and #12302, merged Sep 4 and Sep 7*
+
+lightclient held that "the bar should be quite high to change protocol objects". Nethermind objected that it was already "SFI'd and ready" on the opcode model, and soispoke conceded the merge may have come too soon. Measured overhead was small, and #12302 kept the canonical frame inside `MAX_VERIFY_GAS`. The redesign also dissolved the `0xb5` collision.
+
+### EIP-8288 Merges With Soundness Deferred (Merged)
+
+*vbuterin, Thomas Coratger — PR #11772, merged Sep 9*
+
+vbuterin left b-wagn's depth counter to the STARK type because the issue "would affect all usages of recursive STARK aggregation", and listed recursive soundness as a trust assumption. chugarchugarr (post #10) then found mode-1 wrappers did not bind declared dependencies to the wrapped transactions; #12436 later added the check.
+
+### Headliner Confirmed (Governance)
+
+*ACDE #245 — Sep 10*
+
+With no objection, EIP-8141 was confirmed as Hegotá's headliner, the same call that declined EIP-7819 `SETDELEGATE`.
+
+### One Fee Budget (External)
+
+*aelowsson — post #172, Sep 14*
+
+Anders argued 8141 should express state limits in bytes and replace per-resource maximum fees with one `max_fee`, coordinating with EIP-7999. lightclient was supportive and later opened #12414.
+
+### The ERC-4337 Team Builds on Frames (External)
+
+*Yoav Weiss, forshtat, and co-authors — ERC PR #2028, opened Sep 22; Frame Transaction Breakout #5, Sep 22*
+
+ERC-8421 defines a stake-and-reputation alternative mempool for frame transactions so ERC-20 paymasters and privacy withdrawals rejected by the canonical mempool keep a public path. It is the first formal specification of the expansive tier. At the same breakout, ETHLabs presented an 8130 account standard built on frames and jxom flagged that frame JSON-RPC (estimation, filling, simulation) is underspecified.
+
+### Companions Reach CFI (Governance)
+
+*ACDE #246 — Sep 24*
+
+The PandaOps frames devnet-0 had launched the day before. EIP-7906, EIP-8250, and EIP-8272 moved to CFI as a frames bundle, with hardware-wallet teams backing 7906's outcome assertions.
+
+**What to watch into Phase 29**: whether 8130 and 8141 converge, how #12414 resolves, and devnet-1 scope.
+
+---
+
+## Phase 29: The 8130 Split, Mode Set, and Bogota Devnets (Sep 28 – Oct 21)
+
+*The convergence attempt ended in a cleaner division of labour: 8130 became an authority layer that frames can consume, while the frame family settled how it extends itself.*
+
+### EIP-8130 Splits (External)
+
+*chunter-cb — PRs #12385 and #12386, Sep 28 – Oct 8*
+
+chunter moved the transaction type to EIP-8430 so it "can ship first" for today's EOAs, and scoped EIP-8130 to a transport-neutral Keystore that names EIP-8141 frame accounts as a consumer. AnkushinDaniil had already written that one shared type was "off the table after the split" and proposed sharing EIP-8250's nonce manager with 8430.
+
+### Canonical Contracts Replace Activation Installs (Merged)
+
+*lightclient — PR #12387, merged Oct 6*
+
+lightclient had called the fork-time verifier install "really just a stop-gap" and closed the expiry-as-mode draft because consensus was "to keep as canonical verifier". Deploying by Nick's method removed every activation-time state change from the family.
+
+### Extension Without a Registry (Merged)
+
+*lightclient, soispoke, spencer-tb — PRs #12453, #12458, #12471, merged Oct 7-9*
+
+lightclient declined a central registry that could "still easily conflict" with individual EIPs; each sibling now adds its own mode to a set. The approval-rollback fix closed an ETH-minting path that EELS handled but an ethrex branch did not, and the validation-prefix definition gave EIP-7906 a consensus rollback point.
+
+### Authenticators Enter the Signature List (Merged)
+
+*leekt — EIP-8397 (PR #12244), merged Oct 14*
+
+nerolation insisted proofs stay hidden to preserve aggregation, so `key_id` gained its own `SIGPARAM` index. Its interface matches the 8130 Keystore's, giving frames a protocol bridge to Keystore-style authenticators.
+
+### Breakout #7 Decisions (External)
+
+*Frame Transaction Breakout #7 — Oct 20*
+
+bogota-devnet-1 runs 8141 with 8250, 8272, and 7906; Besu has not joined. lightclient called #12502 critical and planned to merge it. #12414 drew Besu's partial opposition and AnkushinDaniil's fee-opcode question, so it goes to ACDE #248.
+
+### Wallet Capabilities Retarget Frames (External)
+
+*forshtat — ERC PR #2091, merged Oct 20*
+
+ERC-7902 was rewritten from ERC-4337 UserOperation capabilities to EIP-8141 frames, stating "the focus of Account Abstraction progress is fully switching" to the frame transaction type. Its paymaster, keyed-nonce, recent-root, and assertion capabilities give wallets one EIP-5792 surface for the whole family.
+
+### Unanswered Questions (External)
+
+*karlb, nezu511 — posts #178-179, Oct 20-21*
+
+karlb asked whether Example 3 needs a check that the ERC-20 repayment succeeded. nezu511 showed EIP-8151 makes `ecrecover` read account code, an untracked dependency for the canonical paymaster.
+
+**What to watch next**: #12414 at ACDE #248; #12502 and #12559 floor pricing; EIP-8288 proof placement; whether 7906 `ASSERT` rollbacks get a sponsor carve-out.

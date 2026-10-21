@@ -32,13 +32,15 @@ A reference for the jargon that appears across this site. Entries are grouped by
 
 **Blob sidecar** — The EIP-7594 pooled-transaction wrapper carrying blob transactions plus cells and proofs. Frame transactions support the same KZG versioned hashes, `BLOBHASH` access, networking path, and blob-fee settlement after PR #11985.
 
-**calldata_floor_gas** — The EIP-7623 minimum execution gas for frame and signature payload bytes. Final `tx_execution_gas` cannot fall below it; net state gas is added on top.
+**block_execution_gas** — The execution gas a frame transaction counts against the block, measured before the EIP-3529 refund: `max(gas_used_before_refund - tx_state_gas, calldata_floor_gas)`. Added by PR #12226 (merged Aug 24) to follow EIP-7778; the payer still pays post-refund `gas_used`.
+
+**calldata_floor_gas** — The EIP-7976 minimum execution gas for frame and signature payload bytes, charged at a uniform 64 gas per byte (PRs #12209 and #12395). Final `tx_execution_gas` cannot fall below it; net state gas is added on top.
 
 **Canonical paymaster** — A standardized paymaster whose runtime code is recognized by mempool policy. It bypasses the one-pending non-canonical-paymaster cap and uses explicit balance reservations. Open PR #12041 replaces closed draft #12012 with assembled runtime, storage, signer, withdrawal, and code-hash rules.
 
 **Canonical signature hash (sighash)** — `keccak(bytes([FRAME_TX_TYPE]) + rlp(tx_copy))` where `tx_copy` has raw `signature` bytes replaced with empty bytes for signature entries whose `msg` is empty. Raw signature bytes are elided so a signature over the canonical hash does not cover itself. The type-byte prefix follows the EIP-2718 convention for cross-type replay protection (PR #11544).
 
-**Compose-by-requires** — The architectural pattern where EIP-8141 owns the protocol primitive and sibling EIPs (EIP-8250, EIP-8266, EIP-8272, EIP-8288) layer specific policies on top via the `requires` header, instead of bundling them into the base spec. Contrast absorb-into-base.
+**Compose-by-requires** — The architectural pattern where EIP-8141 owns the protocol primitive and sibling EIPs (EIP-8250, EIP-8266, EIP-8272, EIP-8288, EIP-8397, EIP-7906, EIP-8209) layer specific policies on top via the `requires` header, instead of bundling them into the base spec. Mode-adding siblings extend EIP-8141's valid mode set. Contrast absorb-into-base.
 
 **Default code** — Protocol-level logic that runs when a frame targets an account with no deployed code and no EIP-7702 delegation. VERIFY uses secp256k1 at signature index `0` when approval includes execution and index `1` for payment-only EOA sponsorship (PR #11954); SENDER and DEFAULT return successfully after ordinary top-level call behavior. Makes EOAs first-class frame-transaction users. See [EOA Support](/eoa-support).
 
@@ -46,13 +48,17 @@ A reference for the jargon that appears across this site. Entries are grouped by
 
 **ENTRY_POINT** — A protocol-defined distinguished caller address (`0xaa`) used as `CALLER` in DEFAULT and VERIFY frames. Not a deployed contract or precompile; contracts must not assume anything about its code, balance, or caller type beyond address equality. `CALLVALUE = 0` when the caller is `ENTRY_POINT`.
 
-**EXPIRY_VERIFIER** — The canonical frame contract at `address(0x8141)` (PR #11662, merged May 14). A VERIFY frame targeting it treats `frame.data` as an 8-byte unix-seconds deadline and reverts if it has passed; the mempool drops expired transactions. At most one per transaction.
+**EXPIRY_VERIFIER** — The canonical expiry contract at `0x81413f0cF12e9b6a49B1D0439E081c577D57FfFf`. PR #12387 (merged Oct 6) replaced the activation install at `address(0x8141)` with a keyless Nick's-method deployment. A VERIFY frame targeting it treats `frame.data` as an 8-byte unix-seconds deadline and reverts if it has passed; the mempool drops expired transactions. At most one per transaction.
+
+**Execution body** — The frames after the validation prefix (PR #12471, merged Oct 9). EIP-7906's `ASSERT` frames roll the execution body back to the end of the validation prefix when an assertion fails.
 
 **Execution gas** — The EIP-8141 gas dimension for computation, data, calls, and account access. Each frame declares `limits.execution`; all execution budgets plus intrinsic gas are subject to EIP-7825.
 
 **fees** — The grouped outer-envelope list `[max_priority_fee_per_gas, max_fee_per_gas, max_fee_per_blob_gas]` introduced by PR #12062.
 
 **Frame** — A sub-call with tuple `[mode, flags, target, [execution_limit, state_limit], value, data]`. A transaction can hold up to `MAX_FRAMES = 64` frames.
+
+**Frame-entry access charge** — The EIP-2929 warm/cold account-access cost of a frame's resolved target, charged from the frame's execution budget before the value check and dispatch (PR #12211, merged Aug 20). It is default code's only execution charge and is how the payer becomes warm.
 
 **Frame transaction** — The EIP-8141 transaction type (`0x06`). An ordered list of frames plus chain, nonce, sender, fee, and blob fields. Splits a transaction into distinct validation, execution, and deployment phases, each of which the protocol can reason about structurally.
 
@@ -66,11 +72,13 @@ A reference for the jargon that appears across this site. Entries are grouped by
 
 **FRAMEPARAM** — Opcode `0xb3`. Reads frame metadata including target, execution/state limits, mode, flags, value, status, and completed-frame execution/state usage.
 
-**gas_used** — Final `tx_execution_gas + tx_state_gas`. The execution component applies the EIP-3529 refund and EIP-7623 floor; state usage is net of journaled refills and rollbacks.
+**gas_used** — Final `tx_execution_gas + tx_state_gas`. The execution component applies the EIP-3529 refund and EIP-7976 floor; state usage is net of journaled refills and rollbacks. Block accounting uses the pre-refund `block_execution_gas` instead.
 
 **Guarantor (APPROVE_GUARANTEE)** — A proposed payer that would pay even if sender validation fails, letting nodes skip sender simulation. PRs #11555 and #11681 closed as stale on Aug 14; no guarantor scope exists in current EIP-8141.
 
 **Keyed nonces (2D nonce / nonce key set)** — Replay-protection sequences indexed by `(sender, key)` so an account can keep multiple independent in-flight nonce streams. EIP-8250's primitive, generalized to a bounded key set by PR #11749.
+
+**Keyless deployment (Nick's method)** — Deploying a contract with a pre-signed, pre-EIP-155 transaction from a synthetic sender, so the address is identical on every chain and no fork-time state change is needed. EIP-8141's expiry verifier (#12387), EIP-8250's `NONCE_MANAGER` (#12440), and EIP-8272's recent-root contract (#12443) use it.
 
 **limits** — The per-frame envelope field `[execution, state]`. Each component reserves an independent gas dimension and cannot borrow from another frame or dimension.
 
@@ -84,7 +92,9 @@ A reference for the jargon that appears across this site. Entries are grouped by
 
 **MAX_VERIFY_STATE_GAS** — The 500,000 state-gas cap declared across the validation prefix. It bounds public-mempool state growth, not node simulation work.
 
-**NONCE_MANAGER** — The system contract introduced by EIP-8250, holding `(nonce_keys, nonce_seq)` keyed-nonce streams per sender.
+**Mode set** — The set of valid frame modes, `(DEFAULT, VERIFY, SENDER)` in EIP-8141. PR #12453 (merged Oct 7) replaced the numeric bound `mode < 3` with set membership; each extending EIP adds its own value instead of editing a shared bound or a central registry.
+
+**NONCE_MANAGER** — The system contract introduced by EIP-8250, holding `(nonce_keys, nonce_seq)` keyed-nonce streams per sender. PR #12440 (merged Oct 8) made it a Nick's-method deployment at `0x8250968C...`.
 
 **NONCE_RING** — The system contract introduced by EIP-8266; a fixed-capacity ring buffer backing sentinel-mode (`tx.nonce == 2**64 - 1`) time-windowed replay protection.
 
@@ -94,13 +104,13 @@ A reference for the jargon that appears across this site. Entries are grouped by
 
 **payer_refund** — The difference between the payer's collected `max_cost` and the final charged execution plus blob fee. It is returned after execution.
 
-**recent_root_references** — EIP-8272's outer-envelope field: a bounded list of `(source_id, slot, root)` tuples letting validation check application-state roots without reading mutable storage.
+**recent_root_verify** — EIP-8272's canonical VERIFY frame targeting `RECENT_ROOT_ADDRESS`, carrying 1 to 16 packed `(source_id, slot, root)` tuples. PR #12281 (merged Sep 4) replaced the earlier `recent_root_references` envelope field with it.
 
-**RECENT_ROOT_ADDRESS** — The system contract introduced by EIP-8272; an 8192-slot ring storing recent application-state roots, read during validation via the RECENTROOTREFLOAD opcode.
+**RECENT_ROOT_ADDRESS** — The system contract introduced by EIP-8272; an 8192-slot ring storing recent application-state roots, checked by `recent_root_verify` frames. Deployed by Nick's method at `0x8272D967...` (PR #12443).
 
-**RECENTROOTREFLOAD** — EIP-8272 opcode currently assigned `0xb5`. PR #11967 moved it from `0xb4`, but EIP-8141's later `SIGDATACOPY` merge now also claims `0xb5`; the collision is unresolved.
+**RECENTROOTREFLOAD** — Former EIP-8272 opcode. It moved from `0xb4` to `0xb5` to `0xb6` to avoid collisions, then PR #12281 (merged Sep 4) removed it in favor of the canonical `recent_root_verify` frame.
 
-**recursive_stark** — EIP-8288's proposed block-header field `[stark_proof, block_deps_hash]` aggregating all per-block DEP_VERIFY dependencies into one recursive STARK proof.
+**recursive_stark** — EIP-8288's block-header field `[stark_proof, block_deps_hash]` aggregating all per-block DEP_VERIFY dependencies into one recursive STARK proof. Whether the proof itself lives in the header, block body, or a payload field is still open.
 
 **refund_counter** — One transaction-level EIP-3529 storage-refund counter shared across frames. Reverted frames and unrolled batches roll back their contributions; the final refund is capped at one-fifth of pre-refund gas.
 
@@ -114,7 +124,7 @@ A reference for the jargon that appears across this site. Entries are grouped by
 
 **Signer binding** — A transaction-scoped `verified_signers` table (PR #11681) populated by non-secp256k1 VERIFY frames that prove `(digest, address)` against a registered pubkey, so `ECRECOVER` can return non-secp256k1-authenticated addresses on the hit path.
 
-**SIGDATACOPY** — EIP-8141 opcode currently assigned `0xb5`. Copies raw bytes from an `ARBITRARY` signature entry with `CALLDATACOPY`-style stack order. Its assignment conflicts with EIP-8272 `RECENTROOTREFLOAD`.
+**SIGDATACOPY** — EIP-8141 opcode `0xb5`. Copies raw bytes from an `ARBITRARY` signature entry with `CALLDATACOPY`-style stack order. Its earlier collision with EIP-8272 ended when that EIP dropped its opcode.
 
 **SIGPARAM** — Opcode `0xb4`. Reads resolved signer, scheme, message, or `ARBITRARY` witness length with a static two-item stack input. Raw bytes are copied by `SIGDATACOPY`; protocol-validated bytes remain opaque.
 
@@ -122,13 +132,13 @@ A reference for the jargon that appears across this site. Entries are grouped by
 
 **standard_gas_limit** — Intrinsic execution gas plus all declared frame execution and state budgets. One input to payer `max_gas`; block reservations split it back into exact dimensions.
 
-**TOTAL_COST_FLOOR_PER_TOKEN** — The EIP-7623 calldata-floor multiplier applied to the combined frame and signature payload token count when computing `calldata_floor_gas`.
+**TOTAL_COST_FLOOR_PER_TOKEN** — The EIP-7976 calldata-floor multiplier (16 per token, 4 tokens per byte) applied to frame and signature payload bytes when computing `calldata_floor_gas`.
 
 **TX_MAX_GAS_LIMIT** — The EIP-7825 per-transaction execution cap, currently `16,777,216`. EIP-8141 applies it to intrinsic gas plus declared execution budgets and separately to the calldata floor.
 
-**TXPARAM** — Opcode `0xb0`. Reads transaction scalars including sender, nonce, grouped fees, blob count, sighash, frame/signature counts, current frame index, and current `state_gas_left`.
+**TXPARAM** — Opcode `0xb0`. Reads transaction scalars including sender, nonce, grouped fees, blob count, sighash, frame/signature counts, current frame index, and current `state_gas_left`. PR #12469 named every parameter (`TXPARAM_*`, `FRAMEPARAM_*`, `SIGPARAM_*`).
 
-**Validation prefix** — The opening sequence of frames up to and including the successfully completed frame that sets `payer`. Only these frames are subject to public-mempool policy; post-payment frames are arbitrary. Recognized prefixes: self-relay, canonical paymaster, and deploy-prefixed variants.
+**Validation prefix** — The frames up to and including the first frame after whose execution `payer` is set, defined normatively under Behavior by PR #12471. A frame that sets `payer` then reverts does not end it, it never ends inside an atomic batch, and a transaction with no payer is invalid. Only these frames are subject to public-mempool policy. Recognized prefixes: self-relay, canonical paymaster, and deploy-prefixed variants.
 
 **VERSIONED_HASH_VERSION_KZG** — The KZG version byte required for every frame-transaction blob hash. Added with full blob support in PR #11985.
 
@@ -136,11 +146,17 @@ A reference for the jargon that appears across this site. Entries are grouped by
 
 ## Frame modes and opcodes
 
+**ASSERT (mode 3)** — EIP-7906's trailing, read-only frame mode (renamed from `POST_TX` by PR #12528). Uses `TXTRACE` and `EVENTDATACOPY` to check the transaction's effects; a failure rolls the execution body back to the end of the validation prefix while the transaction stays valid and pays.
+
+**COMMIT / REVEAL (modes 5 and 6)** — EIP-8209's commit-reveal frame modes for front-running protection: COMMIT puts a payload hash onchain in one block, REVEAL executes it in the next, paid from escrow. Moved from modes 3/4 by PR #12509.
+
 **DEFAULT (mode 0)** — A frame called from `ENTRY_POINT` with regular-call semantics. Used positionally: first frame for account deployment through any factory satisfying the deploy-frame trace rules, and last frame for paymaster post-op refunds. For codeless targets, default code returns with empty data; deployed contracts can also implement DEFAULT frames.
 
-**DEP_VERIFY (mode 3)** — `DEP_VERIFY_FRAME_MODE = 3`, a frame mode proposed by EIP-8288 (pending, PR #11772). Declares `(scheme, data_hash, verification_key)` dependency triples for block-level recursive-STARK aggregation instead of executing EVM code.
+**DEP_VERIFY (mode 4)** — `DEP_VERIFY_FRAME_MODE = 4` in EIP-8288 (merged Sep 9; moved from 3 by PR #12309). A non-executed frame declaring `(scheme, data_hash, verification_key_hash)` dependency triples for block-level recursive-STARK aggregation.
 
 **SENDER (mode 2)** — A frame called from `tx.sender`. Requires `sender_approved = true` before execution. The frames that do what the user actually asked for: transfers, swaps, contract calls. The only mode that may carry non-zero `frame.value`.
+
+**TXTRACE / EVENTDATACOPY** — EIP-7906 opcodes `0xb6` and `0xb7`, valid only in `ASSERT` frames. `TXTRACE` enumerates the transaction's net balance, storage, code, and nonce changes, events, and payer; `EVENTDATACOPY` copies event data. `TXDIFF` was removed by PR #12530.
 
 **VERIFY (mode 1)** — A frame called from `ENTRY_POINT` with `STATICCALL` semantics (no state writes, except `APPROVE`'s protocol-defined effect). Approval-bearing validation shapes must call `APPROVE`; expiry-verifier frames are the timestamp-check exception. The home of signature verification, paymaster authorization, and custom validation policy.
 
@@ -152,13 +168,17 @@ A reference for the jargon that appears across this site. Entries are grouped by
 
 **Encrypted mempool** — A mempool design (e.g., [LUCID/EIP-8184](https://eips.ethereum.org/EIPS/eip-8184)) that hides transaction contents until inclusion. Incompatible with the restrictive tier's static checks; routed through the expansive tier and onchain rebroadcasters instead.
 
-**Expansive tier** — The opt-in, ERC-7562-style mempool tier that accepts arbitrary VERIFY logic subject to a node's resource budget. Handles privacy protocols, multi-paymaster flows, and anything exceeding restrictive-tier bounds. Not specified by EIP-8141; develops in parallel. See [Mempool Strategy](/mempool-strategy#expansive-mempool-what-develops-in-parallel).
+**Expansive tier** — The opt-in mempool tier that accepts validation beyond restrictive-tier bounds subject to a node's resource budget. Handles privacy protocols, ERC-20 paymasters, and multi-paymaster flows. Draft ERC-8421 specifies it as a stake-and-reputation alternative mempool. See [Mempool Strategy](/mempool-strategy#expansive-mempool-what-develops-in-parallel).
 
 **FOCIL** — *Fork-Choice-enforced Inclusion Lists*, formalized in [EIP-7805](https://eips.ethereum.org/EIPS/eip-7805). Validators publish lists of transactions the next block must include; the fork-choice rule penalizes blocks that omit them. For FOCIL to work, attesters must be able to validate listed transactions, which is why FOCIL and VOPS are tightly coupled.
 
 **Inclusion list** — The ordered list of transactions a FOCIL attester proposes must appear in the next block. Bounded by per-tx and per-list gas budgets (100k per tx, 250k per list today; raised caps proposed in the three-gates analysis).
 
+**MATCHA** — *Mempool Account Transaction Capacity from Historical Activity*, an ethresear.ch proposal (Sep 8) granting a sender more than one pending frame transaction based on finalized gas history. Partially implemented by Nethermind; not in the spec.
+
 **Non-canonical paymaster** — Any paymaster whose runtime code does not match the canonical paymaster's code hash. Limited to `MAX_PENDING_TXS_USING_NON_CANONICAL_PAYMASTER = 1` pending transaction per paymaster in the public mempool. Beyond one, these users route privately or via the expansive tier.
+
+**Producer re-execution bound** — SHOULD-level local policy from PR #12213: a block producer bounds unpaid re-execution of a validation prefix that never approves payment and may evict it after repeated failed build attempts.
 
 **Restrictive tier** — The EIP-8141 public-mempool policy. Admits four prefix shapes under 100,000 execution gas and 500,000 declared state gas, with bounded dependencies and sender-only storage reads. See [Mempool Strategy](/mempool-strategy#restrictive-mempool-what-ships-first).
 
@@ -190,6 +210,8 @@ A reference for the jargon that appears across this site. Entries are grouped by
 
 **ARBITRARY signature** — Signature-list scheme `0x0`. The protocol performs no cryptographic validation, requires empty `signer`, and charges 100 gas. Account code reads length through `SIGPARAM` and bytes through `SIGDATACOPY`. Empty-`msg` bytes are elided from the sighash, so verifiers must enforce length and canonical encoding.
 
+**AUTHENTICATOR signature** — Signature-list scheme `0x3`, added by EIP-8397. The signer is an authenticator contract; the protocol runs `authenticate(digest, proof)` in a state-independent context with a fixed 50,000-gas budget (52,600 per entry), and `SIGPARAM(0x04)` exposes the returned `key_id`.
+
 **Dilithium** — A lattice-based post-quantum signature scheme (NIST FIPS 204). Candidate for a future PQ precompile alongside Falcon.
 
 **ECDSA** — *Elliptic Curve Digital Signature Algorithm*. Ethereum's incumbent signature scheme, deployed over the `secp256k1` curve. Vulnerable to Shor's algorithm on a sufficiently large quantum computer.
@@ -202,7 +224,7 @@ A reference for the jargon that appears across this site. Entries are grouped by
 
 **Groth16** — A pairing-based succinct ZK proving system commonly used by privacy pools. A withdrawal proof typically costs ~250K gas, exceeding the 100K `MAX_VERIFY_GAS` cap; this is one of the three gates privacy flows hit in the restrictive mempool.
 
-**Lean Ethereum (LEANSPHINCS / LEANSTARK)** — Hash-based signature and STARK tooling for post-quantum Ethereum. EIP-8288 uses the schemes `LEANSPHINCS_SCHEME = 0x10` (gas 3000) and `LEANSTARK_SCHEME = 0x11` (gas 30000).
+**Lean Ethereum (LEANSPHINCS / LEANSTARK)** — Hash-based signature and STARK tooling for post-quantum Ethereum. EIP-8288 uses `LEANSPHINCS_SCHEME = 0x10` (gas 3000); `LEANSTARK_SCHEME = 0x11` (gas 30000) is reserved until its digest is defined (PR #12417), so only leanSPHINCS dependencies are usable today.
 
 **Low-s enforcement** — A rule requiring ECDSA signatures to use the canonical, lower-half `s` value. Prevents signature malleability. PR #11937 pins EIP-8141's outer secp256k1 encoding to recovery id `0/1`, non-zero in-range `r`, and low-`s` for every protocol-validated entry.
 
@@ -236,7 +258,9 @@ A reference for the jargon that appears across this site. Entries are grouped by
 
 **EOA (Externally Owned Account)** — An Ethereum account controlled by a private key rather than deployed code. Historically second-class in AA schemes; EIP-8141's default code makes EOAs first-class users of frame transactions without migration.
 
-**Keystore** — An L1 registry that stores multiple keys (passkeys, hardware, backup, session) for a given user and answers "can key X sign for user Y?" Complementary to frame transactions: frames handle per-transaction validation; keystores handle cross-chain identity persistence. EIP-8141 does not include a keystore.
+**Execution route** — ERC-8286's declared dispatch mode (Sep 13 update): `EXECUTION_ROUTE_PROTOCOL` lets SENDER frames call targets directly, while `EXECUTION_ROUTE_CONTRACT` routes every SENDER frame through the account's ERC-7579 `execute`.
+
+**Keystore** — A registry that stores multiple keys (passkeys, hardware, backup, session) for a given user and answers "can key X sign for user Y?" Complementary to frame transactions: frames handle per-transaction validation; keystores handle authority and cross-chain persistence. EIP-8141 does not include one, but the EIP-8130 Keystore names frame accounts as a consumer, and Frame Transaction Breakout #2 discussed a keystore companion EIP.
 
 <span id="public-erc-20-sponsor"></span>
 
@@ -262,17 +286,17 @@ A reference for the jargon that appears across this site. Entries are grouped by
 
 ## Related EIPs
 
-Proposals EIP-8141 depends on, supersedes, or interacts with. For full context on any of these, consult the linked spec.
-
 **[EIP-1559](https://eips.ethereum.org/EIPS/eip-1559)** — Fee market with `max_priority_fee_per_gas` + `max_fee_per_gas`. EIP-8141 inherits the fee model; listed in `requires`.
+
+**[EIP-2542](https://eips.ethereum.org/EIPS/eip-2542)** — 2020 proposal for `TXGASLIMIT`/`CALLGASLIMIT` gas-introspection opcodes. Moved to Withdrawn with `withdrawal-reason: Superseded by EIP-8141` (PR #11773, merged Jun 30, 2026), since `TXPARAM`/`FRAMEPARAM` cover the use case. The first EIP formally withdrawn in favor of frame transactions.
 
 **[EIP-2718](https://eips.ethereum.org/EIPS/eip-2718)** — Typed transaction envelope. EIP-8141 is transaction type `0x06`. The type-byte sighash prefix (PR #11544) follows the EIP-2718 convention.
 
 **[EIP-2780](https://eips.ethereum.org/EIPS/eip-2780)** — Intrinsic and value-transfer gas repricing. EIP-8141 uses its 12,000 base cost, 6,000 value cost, and runtime new-account charge after PR #12062.
 
-**[EIP-2542](https://eips.ethereum.org/EIPS/eip-2542)** — 2020 proposal for `TXGASLIMIT`/`CALLGASLIMIT` gas-introspection opcodes. Moved to Withdrawn with `withdrawal-reason: Superseded by EIP-8141` (PR #11773, merged Jun 30, 2026), since `TXPARAM`/`FRAMEPARAM` cover the use case. The first EIP formally withdrawn in favor of frame transactions.
-
 **[EIP-3074](https://eips.ethereum.org/EIPS/eip-3074)** — `AUTH`/`AUTHCALL` opcodes giving EOAs the ability to delegate authorization to contracts. Never shipped; its design principles feed into EIP-8141.
+
+**[EIP-3298](https://eips.ethereum.org/EIPS/eip-3298)** — Removes the storage-clear refund and refund cap (CFI for Hegotá). PR #12455 also removes the refund cap from EIP-8141 settlement if both activate.
 
 **[EIP-3529](https://eips.ethereum.org/EIPS/eip-3529)** — Storage-refund rules, including the one-fifth refund cap. EIP-8141 uses one transaction-level refund counter across all frames after PR #11940.
 
@@ -282,43 +306,77 @@ Proposals EIP-8141 depends on, supersedes, or interacts with. For full context o
 
 **[EIP-7594](https://eips.ethereum.org/EIPS/eip-7594)** — PeerDAS networking and pooled-transaction wrapper used to propagate frame transactions with blob cells and proofs (PR #11985).
 
-**[EIP-7623](https://eips.ethereum.org/EIPS/eip-7623)** — Calldata cost floor. EIP-8141 applies its token floor to frame and signature data through `calldata_floor_gas`; EIP-8250 also prices nonce-key data under the same rule after PR #11958.
+**[EIP-7623](https://eips.ethereum.org/EIPS/eip-7623)** — Calldata cost floor. EIP-8141 used its token floor until PR #12395 (Sep 29) replaced it with EIP-7976 in `requires`; EIP-8250 priced nonce-key data under the same rule after PR #11958.
 
 **[EIP-7702](https://eips.ethereum.org/EIPS/eip-7702)** — Lets an EOA delegate its code to a smart contract, transiently or persistently. EIP-8141's default code replaces EIP-7702 for common cases. 7702-delegated EOAs can still send frame transactions, but default code does not run; their delegated contract must implement `APPROVE`.
 
 **[EIP-7708](https://eips.ethereum.org/EIPS/eip-7708)** — ETH transfer log convention. Non-zero EIP-8141 value transfers to non-sender targets emit its transfer log after PR #12062.
 
+**[EIP-7778](https://eips.ethereum.org/EIPS/eip-7778)** — Counts block gas before refunds. EIP-8141 added it to `requires` in PR #12226 so frame transactions cannot use refunds to exceed block limits.
+
+**[EIP-7793](https://github.com/ethereum/EIPs/pull/12077)** — Conditional-transaction EIP that open PR #12077 would rework into a `TXINDEX` opcode with an EIP-8141 guard verifier frame.
+
 **[EIP-7805 (FOCIL)](https://eips.ethereum.org/EIPS/eip-7805)** — Fork-choice-enforced inclusion lists. Tightly coupled with VOPS; determines censorship resistance of the restrictive mempool.
+
+**[EIP-7819](https://eips.ethereum.org/EIPS/eip-7819)** — `SETDELEGATE`. EIP-8141's deploy-frame carve-out still names its opcode, but it was Declined for Inclusion in Hegotá on Sep 14.
 
 **[EIP-7825](https://eips.ethereum.org/EIPS/eip-7825)** — Transaction execution-gas cap. EIP-8141 limits intrinsic plus all declared execution budgets, and the calldata floor independently, to `16,777,216`.
 
 **[EIP-7843](https://eips.ethereum.org/EIPS/eip-7843)** — Slot-number-as-data EIP. Exposes the current slot number to the EVM; EIP-8272 (Recent Roots) requires it so validation can derive `current_slot` without reading `block.timestamp`.
 
+**[EIP-7851](https://eips.ethereum.org/EIPS/eip-7851)** — Code-Controlled EOA Delegation (formerly key deactivation for 7702-delegated EOAs). Declined for Inclusion in Hegotá at ACDE #245.
+
+**[EIP-7906](https://eips.ethereum.org/EIPS/eip-7906)** — Transaction Assertions (CFI for Hegotá). Requires EIP-8141 and adds the `ASSERT = 3` frame mode with `TXTRACE (0xb6)` and `EVENTDATACOPY (0xb7)`; co-authored by lightclient and AnkushinDaniil since October.
+
 **[EIP-7928](https://eips.ethereum.org/EIPS/eip-7928)** — Block-level access lists. EIP-8141 intentionally has no transaction-level access list; block-level ALs handle optimization.
+
+**[EIP-7951](https://eips.ethereum.org/EIPS/eip-7951)** — P256 precompile. EIP-8141 can use it for protocol-validated P256 outer signatures and account-code passkey/WebAuthn verification, but codeless EOA default code no longer relies on it.
+
+**[EIP-7976](https://eips.ethereum.org/EIPS/eip-7976)** — Uniform calldata floor (64 gas per byte). Replaced EIP-7623 in EIP-8141's `requires` (PR #12395).
 
 **[EIP-7997](https://eips.ethereum.org/EIPS/eip-7997)** — The deterministic factory predeploy. EIP-8141's canonical-but-non-mandatory factory for account deployment via deploy frames. Listed in `requires` only between PR #11521 (Apr 14) and PR #11567 (Apr 30); the latter dropped it from `requires` and rewrote the deploy-frame mempool rule as a stateless-trace policy any factory can satisfy.
 
+**[EIP-7999](https://eips.ethereum.org/EIPS/eip-7999)** — Multidimensional fee market proposal. Open EIP-8141 PR #12414 adapts its single `max_fee` budget across execution, state, and blob gas.
+
 **[EIP-8037](https://eips.ethereum.org/EIPS/eip-8037)** — Two-dimensional gas model separating execution from state growth. EIP-8141 declares both budgets per frame rather than using EIP-8037's reservoir compatibility model.
 
-**[EIP-8081 (Hegotá meta)](https://github.com/ethereum/EIPs/blob/master/EIPS/eip-8081.md)** — The Hegotá fork meta-EIP tracking CFI/PFI/SFI/DFI status for candidate EIPs. EIP-8141 was added to CFI via [PR #11537](https://github.com/ethereum/EIPs/pull/11537), merged Apr 30, 2026.
+**[EIP-8038](https://eips.ethereum.org/EIPS/eip-8038)** — State-access gas repricing. Open EIP-8141 PR #12505 would price signer reads under it; EIP-8250 and EIP-8298 require it.
+
+**[EIP-8077](https://eips.ethereum.org/EIPS/eip-8077)** — Transaction-announcement source and nonce (CFI for Hegotá). PR #12139 defines how frame transactions announce `sender` and nonce under EIP-8250.
+
+**[EIP-8081 (Hegotá meta)](https://github.com/ethereum/EIPs/blob/master/EIPS/eip-8081.md)** — The Hegotá fork meta-EIP tracking CFI/PFI/SFI/DFI status for candidate EIPs. EIP-8141 entered CFI via [PR #11537](https://github.com/ethereum/EIPs/pull/11537) (Apr 30) and SFI via [PR #12251](https://github.com/ethereum/EIPs/pull/12251) (Aug 27).
+
+**[EIP-8131](https://eips.ethereum.org/EIPS/eip-8131)** — Unified transaction content floor (CFI for Hegotá). Open PR #12503 would count frames, signatures, and blob hashes by encoded size.
+
+**[EIP-8151](https://eips.ethereum.org/EIPS/eip-8151)** — Account Code Restricted `ecRecover` (CFI for Hegotá). Returns empty output when the recovered address has code other than a 7702 delegation, retiring keys of accounts that adopted code; this makes `ecrecover` a code-dependent read for the 8141 mempool.
 
 **[EIP-8184 (LUCID)](https://eips.ethereum.org/EIPS/eip-8184)** — Encrypted mempool proposal. Incompatible with the restrictive tier; routes through expansive tier and onchain rebroadcasters.
 
+**[EIP-8209](https://eips.ethereum.org/EIPS/eip-8209)** — Commit-Reveal Transaction Frames (forshtat, shahafn). Requires EIP-8141 and adds `COMMIT = 5` and `REVEAL = 6`; not proposed for Hegotá.
+
 **[EIP-8215 (Hash-Committed Account)](https://github.com/ethereum/EIPs/pull/11480)** — Open complementary PQ address-derivation proposal. New account addresses derive from a Merkle root of spending conditions rather than a public key; positioned alongside EIP-8141, not as a replacement for frame transactions.
 
-**[EIP-8250 (Keyed Nonces)](https://eips.ethereum.org/EIPS/eip-8250)** — First sibling EIP requiring EIP-8141. Adds `(nonce_keys, nonce_seq)` replay-protection streams via `NONCE_MANAGER`. PR #11968 made its changes additive; PR #12067 pinned the system address to `0x...8250`.
+**[EIP-8250 (Keyed Nonces)](https://eips.ethereum.org/EIPS/eip-8250)** — First sibling EIP requiring EIP-8141 (CFI for Hegotá). Adds `(nonce_keys, nonce_seq)` replay-protection streams via `NONCE_MANAGER`, with state-gas first use (#12279), block-access-list key records (#12457), single-use keys at `nonce_seq == 2**64 - 1` (#12511), and a Nick's-method deployment (#12440).
 
 **[EIP-8266 (Expiring Nonces)](https://eips.ethereum.org/EIPS/eip-8266)** — Second sibling EIP (`requires` EIP-8141 and EIP-8250). Sentinel-mode (`tx.nonce == 2**64 - 1`) time-windowed nonces via a `NONCE_RING` system contract (PR #11692 merged May 22).
 
-**[EIP-8272 (Recent Roots)](https://eips.ethereum.org/EIPS/eip-8272)** — Third sibling EIP. Adds `recent_root_references`, a pinned `RECENT_ROOT_ADDRESS`, and validation-time root access. Its current `RECENTROOTREFLOAD (0xb5)` assignment conflicts with EIP-8141 `SIGDATACOPY`.
+**[EIP-8272 (Recent Roots)](https://eips.ethereum.org/EIPS/eip-8272)** — Third sibling EIP (CFI for Hegotá). Since PR #12281 it adds no envelope field or opcode: a canonical `recent_root_verify` frame checks declared roots against `RECENT_ROOT_ADDRESS`.
 
-**[EIP-8288 (PQ frame mode)](https://ethereum-magicians.org/t/eip-frame-type-for-quantum-resistant-signature-and-stark-aggregation/28723)** — Fourth sibling EIP, pending (PR #11772 opened Jun 5, now committed as `eip-8288.md`; editorial review Jun 30). Adds frame mode `DEP_VERIFY_FRAME_MODE = 3` and a block-header `recursive_stark` field for post-quantum signature and STARK aggregation.
+**[EIP-8288 (In-mempool signature and proof aggregation)](https://eips.ethereum.org/EIPS/eip-8288)** — Fourth sibling EIP (vbuterin, Thomas Coratger), merged Sep 9 and renamed Sep 12. Adds `DEP_VERIFY_FRAME_MODE = 4` and a block-level `recursive_stark` proof; recursive-STARK soundness is an explicit trust assumption. Not tracked in the Hegotá meta-EIP.
 
-**[EIP-8361 (Transaction Validity Proofs)](https://github.com/ethereum/EIPs/pull/12075)** — Open draft for mempool-layer STARK proofs of EIP-8141 validation-prefix validity. It does not change consensus.
+**[EIP-8298](https://eips.ethereum.org/EIPS/eip-8298)** — `SETCODEFROM (0xA7)` (CFI for Hegotá). Sets an account's code hash from an existing contract, so an EOA can adopt code in place and keep transacting through frame transactions; PR #12427 added EIP-8141 mempool rules.
 
-**[EIP-8369 (VOPS Profiles)](https://github.com/ethereum/EIPs/pull/12110)** — Open draft defining end-of-payload and builder-claimed-index profiles for frame-transaction FOCIL eligibility.
+**[EIP-8355](https://eips.ethereum.org/EIPS/eip-8355)** — ML-DSA precompiles. Declined for Inclusion in Hegotá at ACDE #247 over lattice concerns, with EIP-8288 aggregation suggested instead.
 
-**[EIP-7951](https://eips.ethereum.org/EIPS/eip-7951)** — P256 precompile. EIP-8141 can use it for protocol-validated P256 outer signatures and account-code passkey/WebAuthn verification, but codeless EOA default code no longer relies on it.
+**[EIP-8361 (Transaction Validity Proofs)](https://github.com/ethereum/EIPs/pull/12075)** — Open draft for mempool-layer STARK proofs of EIP-8141 validation-prefix validity, now requiring EIP-8288 and EIP-8369. It does not change consensus.
+
+**[EIP-8369 (VOPS Profiles)](https://eips.ethereum.org/EIPS/eip-8369)** — Informational EIP merged Sep 1 and PFI for Hegotá. Defines end-of-payload and builder-claimed-index profiles for frame-transaction FOCIL eligibility.
+
+**[EIP-8397 (Frame Authenticator Signatures)](https://eips.ethereum.org/EIPS/eip-8397)** — Sibling EIP by leekt, merged Oct 14. Adds the `AUTHENTICATOR (0x3)` signature scheme and `SIGPARAM(0x04)`; its `authenticate(bytes32,bytes)` interface matches the EIP-8130 Keystore's authenticators.
+
+**[EIP-8437](https://github.com/ethereum/EIPs/pull/12423)** — eth/73 proof-wrapper propagation (open). Adds devp2p messages for EIP-8288 proof wrappers.
+
+Proposals EIP-8141 depends on, supersedes, or interacts with. For full context on any of these, consult the linked spec.
 
 **[ERC-4337](https://eips.ethereum.org/EIPS/eip-4337)** — The off-chain AA standard deployed today via bundlers, EntryPoint, and paymasters. EIP-8141 is its native protocol successor.
 
@@ -334,11 +392,19 @@ Proposals EIP-8141 depends on, supersedes, or interacts with. For full context o
 
 **[ERC-7895](https://eips.ethereum.org/EIPS/eip-7895)** — Base's wallet permissions (Spend Permissions) standard. The ERC-7710/7715-vs-7895 split is the divergence protocol-level defaults aim to avoid.
 
+**[ERC-7902](https://github.com/ethereum/ERCs/pull/2091)** — Wallet Capabilities for Account Abstraction, rewritten Oct 20 to target EIP-8141 frames: EIP-5792 capabilities for paymaster frames, keyed nonces, expiry, recent roots, atomic frame batches, and `ASSERT` frames.
+
+**[ERC-8168](https://github.com/ethereum/ERCs/pull/1555)** — Payer Service Capability (chunter-cb, draft). Extends ERC-7677 so a payer service can build either an EIP-8430 or an EIP-8141 transaction.
+
 **[ERC-8211 (Smart Batching)](https://ethereum-magicians.org/t/erc-8211-smart-batching/28135)** — Transport-agnostic `ComposableExecution[]` batch-encoding ERC (draft). Names EIP-8141 SENDER frames as a future execution path without taking it as a dependency.
 
-**[ERC-8286 (Modular Accounts for Frame Transactions)](https://ethereum-magicians.org/t/erc-8286-modular-accounts-for-frame-transactions/28695)** — Merged ERC, `requires: 7579, 8141`. Standardizes how ERC-7579 validator modules return the approval mode applied through `APPROVE` in a VERIFY frame.
+**[ERC-8286 (Modular Accounts for Frame Transactions)](https://ethereum-magicians.org/t/erc-8286-modular-accounts-for-frame-transactions/28695)** — Merged ERC, `requires: 7579, 8141`. Standardizes how ERC-7579 validator modules return the approval mode applied through `APPROVE` in a VERIFY frame; the Sep 13 update adds declared execution routes.
 
-**[ERC-8340 (Transaction Metadata Encoding)](https://github.com/ethereum/ERCs/pull/1883)** — Draft application-layer companion to EIP-8130. Defines deterministic CBOR for its opaque `metadata` field, including attribution, memos, call/phase scope, and selectively disclosed offchain commitments.
+**[ERC-8340 (Transaction Metadata Encoding)](https://github.com/ethereum/ERCs/pull/1883)** — Draft application-layer companion to EIP-8130's former transaction type (now EIP-8430). Defines deterministic CBOR for its opaque `metadata` field, including attribution, memos, call/phase scope, and selectively disclosed offchain commitments.
+
+**[ERC-8403 (Account Authority Lifecycle)](https://ethereum-magicians.org/t/erc-8403-account-authority-lifecycle/29570)** — Draft by AnkushinDaniil. Standardizes adding, rotating, and revoking account authorities with a normative EIP-8141 binding and an informative EIP-8130 mapping.
+
+**[ERC-8421 (Frame Transaction Alternative Mempools)](https://ethereum-magicians.org/t/erc-8421-frame-transaction-alternative-mempools/29800)** — Draft by the ERC-4337 team. Defines alternative mempools for frame transactions and a standard stake-and-reputation ruleset, the formal expansive tier.
 
 ---
 
@@ -346,7 +412,7 @@ Proposals EIP-8141 depends on, supersedes, or interacts with. For full context o
 
 Each has a dedicated page in the [Alternatives](/competing-standards) sidebar group.
 
-**[EIP-8130](/eip-8130)** — AA by Account Configuration (Chris Hunter, Coinbase/Base). Declarative authenticator-based validation instead of arbitrary wallet-code execution. Most direct competitor to EIP-8141.
+**[EIP-8130](/eip-8130)** — Keystore Accounts (Chris Hunter, Coinbase/Base), formerly AA by Account Configuration. Since PR #12386 (Oct 8) a transport-neutral registry of actors and authenticators that names EIP-8141 frame accounts as a consumer; its transaction type moved to EIP-8430.
 
 **[EIP-8175](/eip-8175)** — Composable Transaction (Dragan Rakita). Flat list of typed capabilities plus separated signatures and programmable `fee_auth`. The flat-composition counterpoint to frame-based AA.
 
@@ -356,6 +422,8 @@ Each has a dedicated page in the [Alternatives](/competing-standards) sidebar gr
 
 **[EIP-8224](/eip-8224)** — Counterfactual Transaction (Ben Adams). Shielded gas funding via fflonk ZK proofs against canonical fee-note contracts. **Complementary** to EIP-8141 and EIP-8223; solves the bootstrap problem.
 
+**[EIP-8430](/eip-8430)** — AA Transaction Type (Chris Hunter, open PR #12385), split out of EIP-8130. Fixed-cost secp256k1 validation with call phases, sponsorship, 2D nonces, and in-band delegation; Base lists it as "Base Transactions" for its Everest upgrade. The transaction-format competitor to EIP-8141.
+
 **[EIP-XXXX (Tempo-like)](/eip-xxxx)** — Constrained-scope transaction type (Georgios Konstantopoulos, Paradigm/Reth, pre-draft gist). Fixed UX primitives (batching, windows, passkeys, sponsorship, 2D nonces, access keys) with no programmable validation.
 
 ---
@@ -364,13 +432,19 @@ Each has a dedicated page in the [Alternatives](/competing-standards) sidebar gr
 
 **ACDE / ACDC** — *All Core Devs Execution* / *All Core Devs Consensus*. The two biweekly calls where protocol changes are discussed and moved between governance statuses. Meeting numbers (e.g., ACDE #233) are cited when decisions are captured.
 
-**CFI / PFI / SFI / DFI** — The four governance statuses tracked in the Hegotá meta-EIP ([EIP-8081](https://github.com/ethereum/EIPs/blob/master/EIPS/eip-8081.md)): *Considered for Inclusion*, *Proposed for Inclusion*, *Scheduled for Inclusion*, *Declined for Inclusion*. EIP-8141 reached CFI status via PR #11537 (merged Apr 30, 2026).
+**Bogota devnet** — The frames devnet series (`bogota-devnet-*`, renamed from `frames-devnet-*` on Oct 12). `bogota-devnet-1` runs EIP-8141 with EIP-8250, EIP-8272, and EIP-7906 on Geth, Nethermind, and ethrex; FOCIL devnets run separately as `heze-devnet-*`.
+
+**CFI / PFI / SFI / DFI** — The four governance statuses tracked in the Hegotá meta-EIP ([EIP-8081](https://github.com/ethereum/EIPs/blob/master/EIPS/eip-8081.md)): *Considered for Inclusion*, *Proposed for Inclusion*, *Scheduled for Inclusion*, *Declined for Inclusion*. EIP-8141 reached CFI via PR #11537 (Apr 30) and SFI via PR #12251 (Aug 27). Under EIP-7723, SFI EIPs must ship in devnets with execution-specs tests.
 
 **EVVM** — A contract-native account-abstraction framework (~200 deployed instances since 2023). Its co-founder contributed a production-perspective comparison (Magicians post #148) on per-environment policy, async execution, and reservation primitives.
 
+**Frame Transaction Breakout** — The weekly-to-biweekly AA breakout calls (numbered #2-#7 between Aug 25 and Oct 20) where client teams, sibling-EIP authors, and EIP-8130 authors settle frame-transaction scope and devnet contents.
+
 **Forkcast** — The site tracking Ethereum fork planning, ACDE/ACDC call timestamps, and governance decisions. Cited alongside ACDE numbers.
 
-**Hegotá** — The next scheduled Ethereum hard fork after Glamsterdam. Target timeframe H2 2026. EIP-8141 is listed as CFI in its meta-EIP.
+**Headliner** — The informal label for a fork's flagship features. ACDE #245 confirmed EIP-8141 as Hegotá's headliner; a PR to record headliners in the meta-EIP (#12255) closed because headliners are not an EIP-7723 stage.
+
+**Hegotá** — The next scheduled Ethereum hard fork after Glamsterdam. EIP-8141 is Scheduled for Inclusion and was confirmed as its headliner at ACDE #245 (Sep 10).
 
 **Strawmap** — The [Ethereum L1 Strawmap](https://strawmap.org/) identifying five "north stars" for the protocol: PQ L1, native privacy, and others. Defines the multi-year roadmap EIP-8141 fits into.
 

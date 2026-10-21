@@ -15,7 +15,8 @@ When AA ships without protocol-level defaults, every common feature (batching, s
 - Existing EOA addresses keep working. No migration, no smart-account deployment, and no 7702 delegation required. Default code handles secp256k1 and ETH transfer out of the box. P256/passkeys are protocol-validated in the outer signatures list, but codeless EOA default code does not accept them; P256 signers must emit canonical low-`s` (PR #11984).
 - Custom signature witnesses use `ARBITRARY` entries and cost 100 gas each. `SIGPARAM` exposes their length and `SIGDATACOPY` copies their bytes after PR #12187, so compilers and simulators no longer handle dynamic `SIGPARAM` stack arity.
 - Wallets must estimate two budgets for every frame: `limits.execution` and `limits.state`. They cannot borrow across dimensions or frames; under-provisioning either halts the frame, while over-provisioning raises payer escrow. Data-heavy transactions pay the calldata floor plus net state gas (PR #12062).
-- Gas estimators must use the pinned initial warm set from PR #12113: sender, coinbase, and active precompiles start warm; frame targets do not warm by position; the payer warms only when `APPROVE` touches it.
+- Gas estimators must use the pinned initial warm set from PR #12113 (sender, coinbase, and active precompiles start warm) and charge each frame its resolved target's access at entry (PR #12211), including default-code frames.
+- Tooling gaps remain: at Breakout #5 jxom (viem) called frame JSON-RPC for estimation, filling, and simulation underspecified, and devnet clients still disagree on some receipt and RPC fields with no frame tracing APIs yet. Open PR #12414 may also replace the fee fields with a single `max_fee` budget.
 - Frame transactions support blobs through the EIP-7594 pooled-transaction wrapper. Wallet fee estimation must reserve `max_gas` plus blob gas and display the final `payer_refund`; every fee field must be below `2**256`.
 - Session keys, multisig, social recovery, and richer permissions still need account code or ERC standardization. Protocol defaults do not cover these.
 - For high-throughput gas sponsorship, prefer the canonical paymaster for the public-mempool path (ETH-funded only). A codeless EOA sponsor can use payment-only default VERIFY at signature index `1` while the sender uses index `0`, but remains subject to the one-pending-transaction non-canonical-paymaster cap.
@@ -101,15 +102,20 @@ Protocol defaults cover batching, signatures, and ETH-funded sponsorship. They d
 | P256 / passkeys | Canonical low-`s` outer signature scheme, not default-code authorization | Yes when account code fits the restrictive tier | Account-code or ERC work |
 | Post-quantum signatures | Via account code or precompiles | Depends on scheme cost vs 100k cap | Scheme-by-scheme ERCs expected |
 | Permissions / session keys | No | Depends on validation shape | Yes (ERC-7710/7715 vs ERC-7895 divergence exists) |
-| Social recovery | No | Typically no | Yes |
+| Social recovery | No | Typically no | Yes (ERC-8403 authority lifecycle in draft) |
 | Multisig policies | No | Depends on validation shape | Yes |
-| Wallet-to-app communication | Out of scope | N/A | Yes (ERC-5792 and successors) |
+| Wallet-to-app communication | Out of scope | N/A | Converging: ERC-7902 defines EIP-5792 capabilities for frames |
 
 The bear case is not wrong, it is partially absorbed. Protocol defaults remove fragmentation pressure on the most common features. They do not remove it for permissions, passkeys, recovery, trustless ERC-20 gas repayment, or the wallet-to-app RPC layer.
 
-A first datapoint on the direction of travel: ERC-8286 (chiranjeev13, [ERC PR #1794](https://github.com/ethereum/ERCs/pull/1794), merged Jul 28 2026) standardizes how [ERC-7579](https://eips.ethereum.org/EIPS/eip-7579) modular accounts (validator, executor, hook, and config modules) implement the EIP-8141 validation flow: a validator module returns an approval mode the account applies via `APPROVE` inside a VERIFY frame. It is the first merged ERC built on top of EIP-8141 (`requires: 7579, 8141`), and it targets exactly the permissions and session-key layer that protocol defaults leave open. Its merge turns the July AllWalletDevs comparison with EIP-8130 into a concrete downstream standard rather than a repository signal.
+The ERC layer is now forming around frames. ERC-8286 (chiranjeev13, [ERC PR #1794](https://github.com/ethereum/ERCs/pull/1794), merged Jul 28) standardizes how [ERC-7579](https://eips.ethereum.org/EIPS/eip-7579) modular accounts apply a validator module's approval mode through `APPROVE`, and its Sep 13 update ([#2008](https://github.com/ethereum/ERCs/pull/2008)) lets accounts declare a protocol or contract execution route. Since the August sync:
 
-A weaker corroborating signal: ERC-8211 (Smart Batching, [ERC PR #1638](https://github.com/ethereum/ERCs/pull/1638), draft) is transport-agnostic, running over ERC-4337, ERC-7702, ERC-7579, or ERC-6900 today, but its Forward Compatibility section names EIP-8141 SENDER frames as a future execution path for the same `ComposableExecution[]` encoding. It does not take EIP-8141 as a dependency. As of this writing ERC-8286 is the only ERC that requires EIP-8141 in its header; ERC-8211 merely anticipates it.
+- **ERC-7902** ([#2091](https://github.com/ethereum/ERCs/pull/2091), merged Oct 20; Yoav Weiss, Alex Forshtat, Dror Tirosh, Shahaf Nacson) was rewritten from ERC-4337 UserOperation capabilities to EIP-8141 frames: paymaster frames, keyed nonces, expiry, recent roots, atomic frame batches, and `ASSERT` frames as EIP-5792 capabilities. This directly targets the wallet-to-app layer the bear case worried about.
+- **ERC-8403** Account Authority Lifecycle ([#1979](https://github.com/ethereum/ERCs/pull/1979), AnkushinDaniil, draft) standardizes adding, rotating, and revoking keys with a normative EIP-8141 binding and an informative EIP-8130 Keystore mapping.
+- **ERC-8421** Frame Transaction Alternative Mempools ([#2028](https://github.com/ethereum/ERCs/pull/2028), the ERC-4337 team, draft) gives trustless ERC-20 paymasters and privacy withdrawals a public expansive-tier path.
+- **ERC-8168** Payer Service Capability ([#1555](https://github.com/ethereum/ERCs/pull/1555), chunter-cb, draft) builds either EIP-8430 or EIP-8141 transactions from one payer-service API, a Coinbase-side interoperability signal.
+
+ERC-8211 (Smart Batching, [ERC PR #1638](https://github.com/ethereum/ERCs/pull/1638)) still only anticipates EIP-8141 SENDER frames as a future transport. The bear case is narrowing where the ERC-4337 team has moved its own standards onto frames; permissions and session keys still lack a converged frame-native standard.
 
 ---
 
@@ -118,4 +124,4 @@ A weaker corroborating signal: ERC-8211 (Smart Batching, [ERC PR #1638](https://
 - The fragmentation concern is real. Wallet-level ERCs converge slowly and fragment across vendors.
 - EIP-8141 addresses several features likely to fragment via protocol defaults: batching, signatures, and ETH-funded gas sponsorship, all reachable from existing EOAs on the public mempool.
 - ERC-20 gas repayment has a public/private split. Public non-canonical sponsors propagate with frontrunning risk. Trustless balance-checking sponsors route through the expansive tier or private mempool.
-- Permissions, session keys, passkeys, recovery, trustless ERC-20 gas repayment, and the wallet RPC layer remain outside protocol defaults. ERC-level fragmentation continues for those.
+- Permissions, session keys, passkeys, recovery, trustless ERC-20 gas repayment, and the wallet RPC layer remain outside protocol defaults. ERC-7902, ERC-8286, ERC-8403, and ERC-8421 now target several of these directly on frames, but permissions and session keys have no converged standard yet.

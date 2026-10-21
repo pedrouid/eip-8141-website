@@ -33,6 +33,8 @@ Every EOA gets the following behavior without opt-in, deployment, or signed auth
 
 PR #11481 (merged May 22) moved per-tx signatures out of `frame.data` and into a dedicated outer `signatures` list. PR #11814 (merged Jul 7) replaced the linear scan with index `0`; PR #11954 (merged Jul 17) restored codeless EOA sponsorship by assigning payment-only approval to index `1`. PR #11937 (merged Jul 17) pinned secp256k1 recovery-id and canonical low-`s` encoding. The outer list has three schemes: `ARBITRARY (0x0)`, `SECP256K1 (0x1)`, and `P256 (0x2)`. Each `ARBITRARY` entry costs 100 gas; `SIGPARAM` exposes its length and `SIGDATACOPY` copies its witness bytes after PR #12187. P256 is protocol-validated with canonical low-`s`, so wallets must normalize high-`s` output even though the P256 precompile accepts it. PR #11621 (merged May 11) removed the P256 branch from default code. Hardware wallets and passkey-based accounts that need P256 must still ship that logic themselves. secp256k1 ECDSA is the only signature scheme that ships in protocol-level default code.
 
+Default code has no execution gas of its own. Since PR #12211 (merged Aug 20), every frame pays its resolved target's warm/cold access at entry, so a default-code `self_verify` pays 100 gas for the pre-warmed sender and a separate codeless sponsor pays 2,600 on first touch, the same as a contract payer. A default-code `VERIFY` frame declared with zero execution budget is now invalid.
+
 The split index rule supports two distinct codeless EOAs in one transaction: the sender's execution-approving signature occupies index `0`, and a payment-only EOA sponsor's signature occupies index `1`. A distinct sponsor entry carries the sponsor address in `signer`; leaving it empty would resolve to `tx.sender`. Combined execution-and-payment approval still uses index `0` because its scope includes execution.
 
 ### SENDER mode
@@ -54,7 +56,7 @@ Default code returns with empty data without performing any other action. PR #11
 | **First frame** | Account deployment | Account doesn't exist yet, so EntryPoint is the only meaningful caller. |
 | **Last frame** | Paymaster post-op | Paymaster gates refund logic on `caller == ENTRY_POINT`. |
 
-**Account deployment**: targets a stateless factory (EIP-7997 is the canonical-but-non-mandatory predeploy after PR #11567 merged Apr 30; any factory whose execution satisfies the deploy-frame trace rules now qualifies). Creates the account before VERIFY frames run. The mempool recognizes two deploy-prefixed validation shapes (`deploy → self_verify` and `deploy → only_verify → pay`). Inside the first deploy frame, `CREATE` (0xF0), `CREATE2` (0xF5), and `SETDELEGATE` (0xF6, EIP-7819) may install code at `tx.sender` (including an EIP-7702 delegation indicator), and `SSTORE`s to `tx.sender`'s storage are permitted.
+**Account deployment**: targets a stateless factory (EIP-7997 is the canonical-but-non-mandatory predeploy after PR #11567 merged Apr 30; any factory whose execution satisfies the deploy-frame trace rules now qualifies). Creates the account before VERIFY frames run. The mempool recognizes two deploy-prefixed validation shapes (`deploy → self_verify` and `deploy → only_verify → pay`). Inside the first deploy frame, `CREATE` (0xF0), `CREATE2` (0xF5), and `SETDELEGATE` (0xF6, EIP-7819) may install code at `tx.sender` (including an EIP-7702 delegation indicator), and `SSTORE`s to `tx.sender`'s storage are permitted. EIP-7819 was declined for Hegotá on Sep 14, so the `SETDELEGATE` carve-out currently points at an opcode that will not ship.
 
 **Paymaster post-op**: the paymaster charges upfront, the protocol refunds unused gas as ETH, then a DEFAULT frame calls the paymaster to refund the user's ERC-20 overpayment. The post-op frame is part of execution (after `payer` has been set) and not subject to validation rules.
 
@@ -115,7 +117,15 @@ Default code is the floor, not the ceiling. Custom validation that exceeds the r
 
 **Contract deployment**: uses a separate `deploy` frame targeting a stateless factory. EIP-7997 is canonical but non-mandatory after PR #11567; any factory satisfying the deploy-frame trace rules works, including custom CREATE2 deployers and EIP-7702 delegation installation. Default code's DEFAULT mode returns empty data; it does not deploy code by itself.
 
+**DEFAULT-mode execution**: default code returns empty data in DEFAULT mode, so ERC-7902 (rewritten for frames Oct 20) requires codeless, non-delegated accounts to send calls as SENDER frames rather than DEFAULT frames.
+
 **7702-delegated EOAs**: if an EOA has signed a `set_code` authorization, the delegate's code runs instead of default code. This is a real interoperability gap [identified by DanielVF](/current-spec#related-proposals): a wallet that 7702-delegates is on the hook for reimplementing what default code provided. EOAs that want default code behavior should not 7702-delegate.
+
+---
+
+## Adopting Code In Place
+
+The Hegotá PQ path lets an EOA leave default code behind without changing its address. EIP-8298 `SETCODEFROM` (CFI Oct 8) sets the account's code hash to an existing contract's; under EIP-3607 the account can then no longer send legacy transactions, and EIP-8151 (CFI Oct 8) makes `ecRecover` stop honoring its key. The account keeps transacting through frame transactions its new code approves. Two open EIP-8141 PRs make this native to default code: #12506 adds a set-code selector so a codeless sender can run `SETCODEFROM` from a SENDER frame, and #12505 stops protocol-validated signatures from authorizing for signers that have adopted code. lightclient chose this route over a new set-delegation frame flag (#12421, closed Oct 14). Wallet-side adoption profiles are being drafted in a [pre-ERC thread](https://ethereum-magicians.org/t/pre-erc-adoption-profile-and-reference-kernel-for-eoas-adopting-code-via-setcodefrom/30020).
 
 ---
 
@@ -123,4 +133,4 @@ Default code is the floor, not the ceiling. Custom validation that exceeds the r
 
 EIP-8141 makes EOAs first-class AA users through protocol-level default code, eliminating the authorization-transaction, smart-account-deployment, and relayer overhead that EIP-7702 + EIP-4337 requires. Default code is the floor: accounts that need multisig, recovery, or exotic validation still deploy custom code. DEFAULT frames serve two positional roles (deployment and post-op), both gated on `caller == ENTRY_POINT`.
 
-Default code handles per-transaction validation. It does not handle cross-chain identity persistence, meaning the mapping from "which keys are authorized for this user" to "this user's assets across chains." That layer is addressed by keystore registries, which are complementary to frame transactions rather than a replacement (see [Developer Tooling → Bull Case](/developer-tooling#bull-case-native-aa-with-powerful-defaults) for the asset-signer-separation framing).
+Default code handles per-transaction validation. It does not handle cross-chain identity persistence, meaning the mapping from "which keys are authorized for this user" to "this user's assets across chains." That layer is addressed by keystore registries, which are complementary to frame transactions rather than a replacement. The EIP-8130 Keystore now names frame accounts as a consumer, EIP-8397 lets frames verify Keystore-style authenticators, and ERC-8403 proposes a shared authority lifecycle (see [Developer Tooling → Bull Case](/developer-tooling#bull-case-native-aa-with-powerful-defaults) for the asset-signer-separation framing).
