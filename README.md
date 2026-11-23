@@ -2,7 +2,7 @@
 
 Comprehensive analysis of [EIP-8141](https://eips.ethereum.org/EIPS/eip-8141) (Frame Transaction) - tracking its origin, evolution through community feedback, competing proposals, and open concerns.
 
-Last updated: October 21, 2026. Tracks EIP-8141's move to Scheduled for Inclusion in Hegotá (#12251) and its confirmation as headliner, frame-entry pricing (#12211), EIP-7778/EIP-7976 gas alignment, the Nick's-method expiry verifier (#12387), the extensible mode set (#12453), the approval-rollback fix (#12458), the normative validation prefix (#12471), merged siblings EIP-8288 and EIP-8397, EIP-7906 `ASSERT` frames, the EIP-8130 + EIP-8430 sibling split (Keystore plus transaction type), frame-native ERCs (ERC-7902, ERC-8403, ERC-8421), bogota devnets, and discussion through post #179.
+Last updated: November 23, 2026. Tracks the single `max_fee` budget (#12414), the signature-length commitment (#12502), the reverted legacy-share change, the `MAX_VERIFY_GAS` and leanSPHINCS debates, Breakout #8's lean toward a PROOF frame replacing the signatures list, ACDE #249's narrowed Hegotá scope, the EIP-8130 + EIP-8430 transaction-type merge, new frame-aware EIPs (EIP-8455, EIP-8504, EIP-8512), ERC-8339, and discussion through post #187.
 
 ## Documents
 
@@ -11,7 +11,7 @@ Last updated: October 21, 2026. Tracks EIP-8141's move to Scheduled for Inclusio
 | Document | Description |
 |---|---|
 | [Current Spec Overview](./docs/current-spec.md) | What EIP-8141 can do today - execution model, mempool model, transaction structure, opcodes, examples |
-| [Feedback Evolution](./docs/feedback-evolution.md) | How community feedback shaped the spec across 29 phases |
+| [Feedback Evolution](./docs/feedback-evolution.md) | How community feedback shaped the spec across 30 phases |
 | [Original Spec](./docs/original-spec.md) | The Jan 29 submission - original design and what it lacked |
 | [Merged Changes](./docs/merged-changes.md) | Every PR (merged, rejected, open) in chronological order with rationale |
 | [Original vs Latest](./docs/original-vs-latest.md) | Side-by-side comparison of structural changes and philosophical shifts |

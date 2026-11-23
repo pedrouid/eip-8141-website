@@ -176,7 +176,11 @@ Not yet. EIP-8288 merged Sep 9 as a draft, but it is not tracked in the Hegotá 
 
 **6.4. How can an existing EOA retire its ECDSA key?**
 
-The Hegotá path pairs EIP-8298 `SETCODEFROM` (adopt code in place) with EIP-8151 (`ecRecover` ignores keys of accounts with code), both CFI; the account keeps transacting through frames. [See PQ Roadmap →](/pq-roadmap#5-complete-secp256k1-revocability)
+The Hegotá path pairs EIP-8298 `SETCODEFROM` (adopt code in place) with EIP-8151 (`ecRecover` ignores keys of accounts with code), both CFI, though EIP-8151 was flagged high-risk at ACDE #249; the account keeps transacting through frames. [See PQ Roadmap →](/pq-roadmap#5-complete-secp256k1-revocability)
+
+**6.5. How will leanSPHINCS signatures fit into frame transactions?**
+
+Still open: a native scheme (#12616), an `ARBITRARY` witness (#12668), EIP-8504 dependency frames, and EIP-8288 aggregation compete; Breakout #8 preferred an EIP-8288-compatible path. [See PQ Roadmap →](/pq-roadmap#2-pq-ready-precompiles-and-opcodes)
 
 ---
 
@@ -212,7 +216,7 @@ The validation prefix is capped at 100,000 execution gas including protocol sign
 
 **7.8. Is 100,000 verification gas enough?**
 
-Not for privacy withdrawals, which research measured at 211k-351k; devnets run 500k, and open PR #12301 would make 100k a floor rather than a cap. [See Verification Budget →](/mempool-strategy#verification-budget)
+Not for privacy withdrawals (211k-679k measured) or large PQ signatures. Open PR #12644 would raise it to 300,000 and #12617 would stop counting signature bytes. [See Verification Budget →](/mempool-strategy#verification-budget)
 
 **7.9. Is there a public mempool for ERC-20 paymasters and privacy pools?**
 
@@ -291,11 +295,11 @@ Yes. Frame transactions touch consensus, mempool policy, p2p propagation, client
 
 **10.3. What is EIP-8141's Hegotá inclusion status?**
 
-Scheduled for Inclusion (SFI) since Aug 27 (ACDE #244), and confirmed as Hegotá's headliner at ACDE #245. The recorded caveat: the implementation, even the EIP number, may still change.
+Scheduled for Inclusion (SFI) since Aug 27 and confirmed as headliner. At ACDE #249 (Nov 19) teams converged on a narrow fork around frames and its companions, with the spec due by mid-December.
 
 **10.4. How are frame and signature bytes charged?**
 
-They contribute to intrinsic execution gas and the EIP-7976 calldata floor (a uniform 64 gas per byte). Final usage floors the execution dimension, then adds net state gas; `max_gas` also reserves every declared state budget.
+They contribute to intrinsic execution gas and the EIP-7976 calldata floor (64 gas per byte). Elided signature bytes are priced by length alone and their lengths are committed in the signature hash (PR #12502).
 
 **10.5. What do frame receipt status values mean?**
 
@@ -315,11 +319,19 @@ No. Every frame's execution and state pools are isolated, and the two dimensions
 
 **10.9. Are there frame-transaction devnets?**
 
-Yes. A frames devnet launched Sep 23; `bogota-devnet-1` now runs EIP-8141 with EIP-8250, EIP-8272, and EIP-7906 on Geth, Nethermind, and ethrex.
+Yes. `bogota-devnet-1` runs EIP-8141 with EIP-8250, EIP-8272, and EIP-7906; `bogota-devnet-2` (Oct 29) adds the `max_fee` budget, EIP-8298, and EIP-8151, with Besu joining Nov 17.
 
 **10.10. Which sibling EIPs are in Hegotá?**
 
 EIP-8250, EIP-8272, and EIP-7906 are CFI and EIP-8369 is PFI. EIP-8266, EIP-8288, EIP-8209, and EIP-8397 are not listed in the meta-EIP.
+
+**10.11. How do wallets set fees for a frame transaction?**
+
+With one `max_fee` wei budget covering execution, state, and blob gas, plus `max_priority_fee_per_gas` (PR #12414, Oct 22). Unused budget is refunded, and `GASPRICE` is a lower bound.
+
+**10.12. Will the signatures list stay in the envelope?**
+
+Possibly not: Breakout #8 (Nov 17) leaned toward replacing it with an EIP-8288-compatible PROOF frame mode, though no PR exists yet.
 
 ---
 

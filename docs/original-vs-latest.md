@@ -4,9 +4,9 @@
 
 ## Structural Comparison
 
-| Aspect | Original (Jan 29) | Latest (Oct 21) |
+| Aspect | Original (Jan 29) | Latest (Nov 23) |
 |---|---|---|
-| **Opcodes** | `APPROVE`, `TXPARAMLOAD`, `TXPARAMSIZE`, `TXPARAMCOPY` (4) | `APPROVE (0xaa)`, `TXPARAM (0xb0)`, `FRAMEDATALOAD (0xb1)`, `FRAMEDATACOPY (0xb2)`, `FRAMEPARAM (0xb3)`, `SIGPARAM (0xb4)`, `SIGDATACOPY (0xb5)` (7, #12187). Parameters are named `TXPARAM_*`/`FRAMEPARAM_*`/`SIGPARAM_*` (#12469). The `0xb5` collision ended when EIP-8272 dropped its opcode (#12281); EIP-7906 now holds `0xb6`-`0xb7` |
+| **Opcodes** | `APPROVE`, `TXPARAMLOAD`, `TXPARAMSIZE`, `TXPARAMCOPY` (4) | `APPROVE (0xaa)`, `TXPARAM (0xb0)`, `FRAMEDATALOAD (0xb1)`, `FRAMEDATACOPY (0xb2)`, `FRAMEPARAM (0xb3)`, `SIGPARAM (0xb4)`, `SIGDATACOPY (0xb5)` (7, #12187). Parameters are named `TXPARAM_*`/`FRAMEPARAM_*`/`SIGPARAM_*` (#12469). The `0xb5` collision ended when EIP-8272 dropped its opcode (#12281); EIP-7906 now holds `0xb6`-`0xb7`. `TXPARAM(0x04)` is now `TXPARAM_MAX_FEE`; `0x05` and `0x06` were removed by #12414 |
 | **APPROVE mechanism** | Return codes 0-4 at top-level frame | Transaction-scoped with scope operand (0x1, 0x2, 0x3), callable at any depth, double-approval prevention. Failures revert only the current call frame (#12212), and `payer`/`sender_approved` roll back with a reverted call (#12458) |
 | **APPROVE scope** | 0x0 (execution), 0x1 (payment), 0x2 (both) | 0x1 (payment), 0x2 (execution), 0x3 (both) |
 | **APPROVE restriction** | Must be top-level frame | `ADDRESS == frame.target` only |
@@ -18,15 +18,15 @@
 | **Atomic batching** | Not supported | Bit 2 of flags on DEFAULT/SENDER frames. VERIFY cannot participate in or terminate a batch, and no frame belonging to a batch may carry approval scope, including its terminating frame (#12109) |
 | **MAX_FRAMES** | `10^3` (1,000) | `64` |
 | **Per-frame cost** | None | `FRAME_TX_PER_FRAME_COST = 475` gas |
-| **Fee-field bounds** | Not explicit | Every execution and blob fee field must be less than `2**256` (PR #12005) |
-| **Gas settlement** | One gas limit with no cross-frame refund model | Explicit per-frame execution/state pools under EIP-8037; `FRAME_TX_INTRINSIC_COST = 12,000`; EIP-7825 caps intrinsic plus execution budgets; state gas remains frame-isolated; the EIP-7976 floor (uniform 64 gas per byte) applies to execution and net state gas is added; cross-frame state refills reduce the owning frame's receipt (#12062, #12209, #12395). Blocks count execution gas before refunds under EIP-7778 (#12226), and each frame pays its target's access at entry (#12211) |
+| **Fee fields** | EIP-1559-style per-gas caps inherited implicitly | One `max_fee` wei budget for execution, state, and blob gas plus `max_priority_fee_per_gas` (#12414, adapted from EIP-7999); `max_fee` must be below `2**256`; `tx.nonce` below `2**64 - 1` (#12603) |
+| **Gas settlement** | One gas limit with no cross-frame refund model | Explicit per-frame execution/state pools under EIP-8037; `FRAME_TX_INTRINSIC_COST = 12,000`; EIP-7825 caps intrinsic plus execution budgets; state gas remains frame-isolated; the EIP-7976 floor (uniform 64 gas per byte) applies to execution and net state gas is added; cross-frame state refills reduce the owning frame's receipt (#12062, #12209, #12395). Blocks count execution gas before refunds under EIP-7778 (#12226), and each frame pays its target's access at entry (#12211). The payer escrows `max_cost = required_max_fee + capped tip`, the base fee is burned, and `GASPRICE` is a lower bound (#12414, #12569) |
 | **APPROVE gas** | N/A | No base gas cost; only memory expansion, matching `RETURN` (PR #12003) |
 | **Blob support** | Blob hashes present only through inherited EIP-4844 context | Full KZG versioned-hash validation, `BLOBHASH`, EIP-7594 pooled-transaction wrapper, and payer blob-fee settlement (PR #11985) |
 | **EOA support** | None | Default code: ECDSA secp256k1 verification in VERIFY only, with canonical `v`/`r`/low-`s` encoding. Execution approval uses `tx.signatures[0]`; payment-only EOA sponsorship uses index `1`. P256 is protocol-validated in the outer list but not accepted by codeless EOA default code. `SENDER` and `DEFAULT` no longer revert (PR #11621): top-level value transfer to a default-code account completes. The earlier RLP-call-batch payload was removed by PR #11577 (Apr 29) once native batching plus per-frame `value` covered the multi-call use case |
-| **Signature hash** | VERIFY data NOT elided (bug) | Raw `sig.signature` bytes are elided for signatures with empty `msg`; frame data stays covered. EIP-2718 type-byte prefix included (PR #11544, merged Apr 22). The Jul 6-7 repair (#11837/#11814) fixes the circular dependency introduced by the signatures-list merge |
+| **Signature hash** | VERIFY data NOT elided (bug) | Raw `sig.signature` bytes are elided for signatures with empty `msg`; frame data stays covered. EIP-2718 type-byte prefix included (PR #11544, merged Apr 22). The Jul 6-7 repair (#11837/#11814) fixes the circular dependency introduced by the signatures-list merge. Since #12502 the hash commits to each elided signature's length, and elided bytes are priced by length alone |
 | **Receipt status** | Not specified | `0x0` failure, `0x1` success, `0x2` skipped-batch (corrected by PR #11953, merged Jul 17) |
 | **Expiry mechanism** | None | `EXPIRY_VERIFIER = 0x81413f0c...FfFf`, an ordinary contract deployed by Nick's method rather than installed at activation (#12387); an expiry-verifier `VERIFY` frame carries an 8-byte unix-seconds deadline as `frame.data`. Public-mempool admission MUST drop transactions whose expiry has passed; `TIMESTAMP` opcode gets a carve-out for this canonical runtime only. Public propagation requires the expiry frame to be first |
-| **Mempool policy** | Not defined (just "Security Considerations" section) | Four prefixes, canonical paymaster, `MAX_VERIFY_GAS = 100,000`, `MAX_VERIFY_STATE_GAS = 500,000`, trace rules, deterministic replacement/eviction, per-payer exposure, and a producer-side bound on unpaid re-execution (#12213). The validation prefix is a consensus definition (#12471). `SLOTNUM` is banned; deterministic `ORIGIN`, `TLOAD`, `TSTORE`, and `BLOBHASH` are allowed (#12167) |
+| **Mempool policy** | Not defined (just "Security Considerations" section) | Four prefixes, canonical paymaster, `MAX_VERIFY_GAS = 100,000`, `MAX_VERIFY_STATE_GAS = 500,000`, trace rules, deterministic replacement/eviction, per-payer exposure, and a producer-side bound on unpaid re-execution (#12213). The validation prefix is a consensus definition (#12471). `SLOTNUM` is banned; deterministic `ORIGIN`, `TLOAD`, `TSTORE`, and `BLOBHASH` are allowed (#12167). Paymaster reservations, payer exposure, and replacement bumps are measured in `max_fee` (#12414) |
 | **Requires header** | `2718, 4844` | `1559, 2718, 2780, 3529, 3607, 4844, 7594, 7702, 7708, 7778, 7825, 7976, 8037` (two-dimensional gas and value accounting added the August dependencies; EIP-7778 joined Aug 24 and EIP-7976 replaced EIP-7623 Sep 29) |
 | **EIP-3607 origination check** | Inherited unconditionally (would block contract-account senders) | Carved out for frame transactions: `SENDER` frames may originate from contract accounts; non-frame txs unchanged (PR #11272, merged May 5) |
 | **Authors** | 7 co-authors | 10 co-authors (derekchiang, nerolation, and svlachakis added) |
@@ -102,18 +102,17 @@ The May expiry design installed verifier code at `address(0x8141)` when the fork
 
 ## Active Proposals That May Change the Comparison
 
-As of October 21, 2026, these open PRs may extend the comparison table:
+As of November 23, 2026, these open PRs and planned changes may extend the comparison table:
 
 | Proposal | PR | Impact |
 |---|---|---|
-| **Signature-length commitment** | [#12502](https://github.com/ethereum/EIPs/pull/12502) | Would hash each elided signature's length into `compute_sig_hash` and price elided bytes by length, closing the payer-padding grief from post #167. lightclient planned to merge it after Breakout #7 |
-| **Single `max_fee` budget** | [#12414](https://github.com/ethereum/EIPs/pull/12414) | Would replace the three fee fields with `[max_fee, max_priority_fee_per_gas]`, an EIP-7999-style wei budget, and change `TXPARAM(0x04-0x06)`. Contested; goes to ACDE #248 |
+| **PROOF frame replacing the signatures list** | Planned (Breakout #8) | Would remove the outer `signatures` list in favor of an EIP-8288-compatible PROOF frame mode; no PR yet |
+| **Raise `MAX_VERIFY_GAS`** | [#12644](https://github.com/ethereum/EIPs/pull/12644) | 100,000 to 300,000, backed by privacy-pool and DoS benchmarks |
+| **Exclude calldata from `MAX_VERIFY_GAS`** | [#12617](https://github.com/ethereum/EIPs/pull/12617) | Counts only signature verification against the cap |
 | **Floor pricing for entries** | [#12559](https://github.com/ethereum/EIPs/pull/12559) | Would charge every frame and signature entry's encoded length at 64 gas per byte |
-| **Signer key authority** | [#12505](https://github.com/ethereum/EIPs/pull/12505) | Would retire protocol-signature authority for signers that adopted regular code, adding EIP-8038 signer-read pricing |
-| **Set code from default code** | [#12506](https://github.com/ethereum/EIPs/pull/12506) | Would let a codeless EOA adopt code in place through EIP-8298 `SETCODEFROM` in a SENDER frame |
-| **Early rejection and payer revalidation** | [#12321](https://github.com/ethereum/EIPs/pull/12321) | Would reorder admission so cheap checks precede simulation and make payer balance changes accounting-only |
-| **`MAX_VERIFY_GAS` as a floor** | [#12301](https://github.com/ethereum/EIPs/pull/12301) | Would make 100,000 a propagation floor rather than a cap; devnets already use 500,000 |
-| **Canonical paymaster bytecode** | [#12041](https://github.com/ethereum/EIPs/pull/12041) | Would pin an assembled reference runtime and code hash for the canonical paymaster |
-| **Expiry `valid_after`** | [#12252](https://github.com/ethereum/EIPs/pull/12252) | Would grow expiry data to 16 bytes with a lower time bound; stale since August |
-| **Keyed-nonce concurrency** | [#12039](https://github.com/ethereum/EIPs/pull/12039) | EIP-8250 change that would permit more than one pending transaction per sender |
+| **Native leanSPHINCS** | [#12616](https://github.com/ethereum/EIPs/pull/12616) | Would add scheme `0x3` (colliding with EIP-8397's `AUTHENTICATOR`); not the path Breakout #8 prefers |
+| **Signer key authority** | [#12505](https://github.com/ethereum/EIPs/pull/12505) | Would retire protocol-signature authority for signers that adopted regular code |
+| **Set code from default code** | [#12506](https://github.com/ethereum/EIPs/pull/12506) | Would let a codeless EOA adopt code via EIP-8298 `SETCODEFROM`; held until EIP-8298 is SFI |
+| **Precompile `EXTCODEHASH` ban** | [#12596](https://github.com/ethereum/EIPs/pull/12596) | Would ban a third-party balance dependency during validation |
+| **Canonical paymaster bytecode** | [#12041](https://github.com/ethereum/EIPs/pull/12041) | Would pin an assembled runtime and code hash for the canonical paymaster |
 | **Frame returndata opcodes** | Under discussion (post #137) | Proposed `FRAMERETURNDATASIZE`/`FRAMERETURNDATACOPY` to enable multi-step flows, no PR yet |

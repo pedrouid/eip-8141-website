@@ -32,7 +32,7 @@ Three terms do most of the heavy lifting here. Plain-English versions first, lin
 | Frames + FOCIL + VOPS trilemma | Proposed: [two-tier mempool + VOPS+4 + witness escape hatch](/mempool-strategy#resolving-the-trilemma); EIP-8369 (merged Sep 1, PFI for Hegotá) defines explicit FOCIL profiles |
 | Witness-based FOCIL | Proposed: 4-8 kB today, 1-2 kB after binary tree migration |
 | Privacy pool state reads | Partial: EIP-8272 lets a canonical verify frame check declared recent roots, but nullifier slots remain hash-keyed in external pool storage outside VOPS+4. Routed via [canonical-pool exemption + validation-index FOCIL](/mempool-strategy#privacy-pools-three-gates) |
-| Implementation complexity | Open: frames devnets run on three execution clients, but Hegotá already carries more scheduled and considered EIPs than any prior fork |
+| Implementation complexity | Open: frames devnets run on four execution clients, while Hegotá scope is being narrowed to frames plus a few companions and FOCIL's inclusion is contested |
 
 ---
 
@@ -70,7 +70,7 @@ The infrastructure already exists in clients (witness machinery is needed for sy
 
 Frame transactions touch consensus, mempool policy, p2p propagation, client state management, and wallet infrastructure simultaneously. The interactions between VOPS, FOCIL, witness proofs, and the two-tier mempool architecture create a combinatorial testing surface that compounds with each open question.
 
-Since SFI (Aug 27), implementation has moved from argument to devnets: a frames devnet launched Sep 23, `bogota-devnet-1` runs EIP-8141 with EIP-8250, EIP-8272, and EIP-7906 on Geth, Nethermind, and ethrex, and Besu has not yet joined. Frames-only and FOCIL-only devnets are planned to merge later. With fourteen scheduled or considered EIPs, Hegotá was described on ACDE #247 as already the most complex fork on record. A September state-roadmap analysis argued frames need a bounded state footprint and that EIP-8250 and EIP-8272 storage can later become partitioned-tree zones.
+Since SFI (Aug 27), implementation has moved from argument to devnets: a frames devnet launched Sep 23, `bogota-devnet-1` runs EIP-8141 with EIP-8250, EIP-8272, and EIP-7906, and `bogota-devnet-2` (launched Oct 29) adds the single fee budget, EIP-8298, and EIP-8151, with Besu joining on Nov 17. A combined frames-and-FOCIL devnet waits on a decision about whether FOCIL stays in Hegotá. At ACDE #249 (Nov 19) client teams converged on a narrow fork, roughly frames plus EIP-8250, EIP-8272, and EIP-7906, with the frames spec targeted for completion by mid-December; a draft EIP-8497 proposes omission witnesses so inclusion lists can enforce frame transactions. With fourteen scheduled or considered EIPs, Hegotá was described on ACDE #247 as already the most complex fork on record. A September state-roadmap analysis argued frames need a bounded state footprint and that EIP-8250 and EIP-8272 storage can later become partitioned-tree zones.
 
 ---
 

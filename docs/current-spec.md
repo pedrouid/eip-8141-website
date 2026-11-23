@@ -40,14 +40,15 @@ The execution model defines what is *possible*; the mempool model defines what i
 frames = [[mode, flags, target, limits, value, data], ...]
 limits = [execution, state]
 signatures = [[scheme, signer, msg, signature], ...]
-fees = [max_priority_fee_per_gas, max_fee_per_gas, max_fee_per_blob_gas]
+fees = [max_fee, max_priority_fee_per_gas]
 ```
 
 - `sender`: the 20-byte address of the account originating the transaction
 - Each frame has a `mode` (lower 8 bits only), a `flags` field (approval scope + atomic batch), a `target` address (or null for sender), independent execution and state-gas limits, a `value` field (ETH to transfer in the top-level frame call, non-zero only in `SENDER` frames), and arbitrary data
 - `signatures` is a list of signature objects on the outer transaction, verified before any frame executes for protocol-validated schemes. During execution, signer identity and signature validity are already established for `SECP256K1` and `P256`; custom schemes carry witness bytes as `ARBITRARY` signatures and validate them in account code.
 - Up to 64 frames per transaction
-- The three fee fields must fit in 256 bits (PR #12005, merged Jul 23). Blob hashes must be 32-byte KZG versioned hashes; `max_fee_per_blob_gas` must be zero when no blobs are attached.
+- `fees` is `[max_fee, max_priority_fee_per_gas]` (PR #12414, merged Oct 22): `max_fee` is one wei budget covering all execution, state, and blob gas, adapted from EIP-7999, and replaces the former `max_fee_per_gas` and `max_fee_per_blob_gas`. `max_fee` must fit in 256 bits. Blob hashes must be 32-byte KZG versioned hashes.
+- `tx.nonce` must be below `2**64 - 1`, matching EIP-2681 (PR #12603, merged Nov 1).
 
 Signature schemes:
 
@@ -57,7 +58,7 @@ Signature schemes:
 | `0x1` | `SECP256K1` | 65-byte `v || r || s`; `v` is `0` or `1`, and `r`/`s` are canonical with low-`s`. Signer is a 20-byte address or empty for `tx.sender`. | 2,800 |
 | `0x2` | `P256` | `r || s || qx || qy`; `r` is in range and `s` is low relative to `SECP256R1N` (PR #11984, merged Jul 21). The signer is `keccak256(qx || qy)[12:]` or empty for `tx.sender`. | 6,700 |
 
-`SIGPARAM (0xb4)` exposes signature metadata and the byte length of an `ARBITRARY` witness. `SIGDATACOPY (0xb5)` copies an `ARBITRARY` entry's raw witness bytes into memory. Protocol-validated signature bytes remain opaque, preserving future aggregation. PR #12187 (merged Aug 18) split copying into its own opcode so `SIGPARAM` always has a static two-item stack input. PR #12469 (merged Oct 9) named every introspection parameter (`TXPARAM_*`, `FRAMEPARAM_*`, `SIGPARAM_*`) without changing values.
+`SIGPARAM (0xb4)` exposes signature metadata and the byte length of an `ARBITRARY` witness. `SIGDATACOPY (0xb5)` copies an `ARBITRARY` entry's raw witness bytes into memory. Protocol-validated signature bytes remain opaque, preserving future aggregation. PR #12187 (merged Aug 18) split copying into its own opcode so `SIGPARAM` always has a static two-item stack input. PR #12469 (merged Oct 9) named every introspection parameter (`TXPARAM_*`, `FRAMEPARAM_*`, `SIGPARAM_*`) without changing values. PR #12414 renamed `TXPARAM(0x04)` to `TXPARAM_MAX_FEE` and removed `0x05` (blob fee cap) and `0x06` (`max_cost`) without renumbering, so those indices now halt; validation code bounds its exposure against `max_fee`.
 
 Sibling EIP-8397 (merged Oct 14) adds a fourth scheme, `AUTHENTICATOR (0x3)`: the signer is an authenticator contract, the protocol runs `authenticate(digest, proof)` in a state-independent context with a fixed 50,000-gas budget (52,600 per entry), and `SIGPARAM(0x04)` exposes the authenticated `key_id`.
 
@@ -100,7 +101,7 @@ These are the only valid modes in EIP-8141 itself. PR #12453 (merged Oct 7) repl
 
 For each frame transaction:
 
-1. Check `tx.nonce == state[tx.sender].nonce`
+1. Check `tx.nonce == state[tx.sender].nonce` and `max_fee >= required_max_fee` (the fee budget below)
 2. Initialize `sender_approved = false`, `payer = None`
 3. For each frame, compute `resolved_target`: if `frame.target` is null, use `tx.sender`; otherwise use `frame.target`
 4. Charge the resolved target's EIP-2929 warm/cold account access from the frame's execution budget at frame entry, before the value balance check and dispatch (PR #12211, merged Aug 20). If the budget cannot cover it, the frame halts exceptionally. An active precompile target is then called as an ordinary call would call it (PR #12157); a codeless target runs default code
@@ -192,24 +193,29 @@ tx_execution_gas = max(gas_used_after_refund - tx_state_gas, calldata_floor_gas)
 gas_used = tx_execution_gas + tx_state_gas
 ```
 
-The payer buys exactly the execution and state capacity the transaction consumes:
+The payer funds a single `max_fee` budget (PR #12414, merged Oct 22, after no objection at ACDE #248):
 
 ```python
 blob_gas = len(blob_versioned_hashes) * GAS_PER_BLOB
-max_cost = max_gas * max_fee_per_gas + blob_gas * blob_base_fee
-charged_fee = gas_used * effective_gas_price + blob_gas * blob_base_fee
-payer_refund = max_cost - charged_fee
+required_max_fee = max_gas * base_fee_per_gas + blob_gas * blob_base_fee
+assert max_fee >= required_max_fee  # checked before any frame runs
+max_priority_fee = min(max_priority_fee_per_gas * max_gas, max_fee - required_max_fee)
+max_cost = required_max_fee + max_priority_fee  # collected on payment approval
+
+base_fee_paid = gas_used * base_fee_per_gas + blob_gas * blob_base_fee  # burned
+priority_fee_paid = min(max_priority_fee_per_gas * gas_used, max_cost - base_fee_paid)
+payer_refund = max_cost - base_fee_paid - priority_fee_paid
 ```
 
-`max_cost` must fit in one EVM word. Payment approval collects it from the payer before execution; settlement returns `payer_refund`. Blocks reserve execution and state capacity separately. Per-frame receipts exclude intrinsic execution gas and transaction-level refund/floor adjustments, so their sum generally differs from transaction-level `gas_used`.
+Payment approval collects `max_cost` from the payer before execution; settlement burns the base fee, pays the tip to the coinbase, and returns `payer_refund`. Unused budget can back the tip, which is capped per gas used. `GASPRICE` returns `base_fee_per_gas + max_priority_fee // max_gas`, the same in every frame and a lower bound on what the payer pays per gas (PR #12569, merged Oct 22). Blocks reserve execution and state capacity separately. Per-frame receipts exclude intrinsic execution gas and transaction-level refund/floor adjustments, so their sum generally differs from transaction-level `gas_used`.
 
 Block accounting follows EIP-7778 (PR #12226, merged Aug 24): the block's execution dimension counts gas before the storage refund, `block_execution_gas = max(gas_used_before_refund - tx_state_gas, calldata_floor_gas)`, while the payer still pays the post-refund `gas_used`. If EIP-3298 activates alongside, its PR #12455 removes the refund cap from frame settlement as well.
 
 ## Blob Support
 
-Frame transactions may carry blobs. Each hash must be a KZG versioned hash; blob-carrying transactions follow EIP-4844 inclusion, blob-gas, and `BLOBHASH` rules, while using the EIP-7594 pooled-transaction sidecar wrapper. A blobless frame transaction must set `max_fee_per_blob_gas = 0`.
+Frame transactions may carry blobs. Each hash must be a KZG versioned hash; blob-carrying transactions follow EIP-4844 inclusion, blob-gas, and `BLOBHASH` rules, while using the EIP-7594 pooled-transaction sidecar wrapper.
 
-The payer covers `blob_gas * blob_base_fee`. `max_fee_per_blob_gas` is only an inclusion cap, not an escrow price, and blob fees are not refunded based on frame outcomes. Because blobs are optional, the same transaction type supports ordinary calls and gas-sponsored data posting (PR #11985, merged Jul 23).
+The payer covers `blob_gas * blob_base_fee` from the same `max_fee` budget; there is no separate per-blob-gas cap after PR #12414, the blob charge is burned, and blob fees are not refunded based on frame outcomes. Because blobs are optional, the same transaction type supports ordinary calls and gas-sponsored data posting (PR #11985, merged Jul 23).
 
 ## Receipt and Network Encoding
 
@@ -223,7 +229,7 @@ Blob-carrying frame transactions use the EIP-7594 sidecar wrapper in `PooledTran
 def compute_sig_hash(tx):
     for sig in tx.signatures:
         if len(sig.msg) == 0:
-            sig.signature = Bytes()  # elide raw signature bytes
+            sig.signature = len(sig.signature)  # commit to the length, not the bytes
     return keccak(bytes([FRAME_TX_TYPE]) + rlp(tx))
 ```
 
@@ -231,10 +237,11 @@ The transaction-type prefix aligns EIP-8141 with the EIP-2718 typed-transaction 
 
 Raw signature bytes are elided for signatures whose `msg` is empty because:
 1. A signature over `compute_sig_hash(tx)` cannot commit to its own raw bytes.
-2. Custom verifiers need to insert witness bytes after computing the canonical hash.
-3. Protocol-validated signatures can remain aggregation-compatible, because contracts see metadata but not raw bytes.
+2. Protocol-validated signatures can remain aggregation-compatible, because contracts see metadata but not raw bytes.
 
-This is the Jul 6-7 repair from PR #11837 and PR #11814. The older model elided `VERIFY` frame data; the current model keeps frame data in the hash and moves self-referential witness bytes to the `signatures` list.
+Since PR #12502 (merged Oct 22), the hash replaces elided bytes with their RLP-encoded length rather than an empty string, and elided bytes are priced by length alone (16 gas per byte on the standard side, as if non-zero). A signer must therefore know every empty-`msg` entry's length before hashing, and variable-length schemes pad to a fixed length. The payer's charge is now fully determined by `compute_sig_hash(tx)`, which closes the padding-grief path raised in Magicians post #167; same-length byte swaps remain possible but cannot change gas.
+
+The elision model is the Jul 6-7 repair from PR #11837 and PR #11814. The older model elided `VERIFY` frame data; the current model keeps frame data in the hash and moves self-referential witness bytes to the `signatures` list.
 
 ## Expiry Verifier Frame
 
@@ -288,11 +295,12 @@ When every validation-prefix frame has protocol-defined semantics (default code,
 **Canonical paymaster**: verified by runtime code match, uses reserved balance accounting. The canonical paymaster handles ETH-funded sponsorship only (the paymaster covers gas from its own ETH balance, with no token-level repayment flow). ERC-20 gas repayment is a separate non-canonical paymaster design space: a public-mempool sponsor can inspect signature metadata and the next SENDER frame while accepting sponsee frontrunning risk; a fully trustless onchain balance-checking variant exceeds the restrictive tier and routes privately or through an expansive tier. See [Mempool Strategy → ERC-20 gas repayment](/mempool-strategy#erc20-paymaster-patterns).
 ```python
 available = balance(paymaster) - reserved_pending_cost - pending_withdrawal_amount
+# a transaction is admitted if available >= max_fee, then reserved_pending_cost += max_fee
 ```
 
 **Non-canonical paymaster**: limited to 1 pending tx per paymaster in the mempool.
 
-**Replacement and exposure**: PR #12007 (merged Jul 28) identifies pending transactions by `(sender, nonce)`. A replacement must independently pass admission and raise both execution-fee fields by the node's configured increment, conventionally 10%; blob replacements also follow blob-pool fee rules. Payer reservations move atomically if the payer changes. Every payer, including a codeless EOA sponsor, has aggregate maximum-cost exposure bounded by its balance. Nodes evict invalid transactions first, then the nearest expiry, then the lowest effective priority fee.
+**Replacement and exposure**: PR #12007 (merged Jul 28) identifies pending transactions by `(sender, nonce)`. A replacement must independently pass admission and raise both `max_fee` and `max_priority_fee_per_gas` by the node's configured increment, conventionally 10%; blob replacements may face the blob pool's larger increment on `max_fee`. Since PR #12414, the canonical paymaster's reservation, non-canonical balance checks, and per-payer exposure are all measured in `max_fee`, the upper bound of `max_cost` at any base fee. Payer reservations move atomically if the payer changes. Every payer, including a codeless EOA sponsor, has aggregate maximum-cost exposure bounded by its balance. Nodes evict invalid transactions first, then the nearest expiry, then the lowest effective priority fee.
 
 **Producer re-execution bound**: a transaction pays nothing until a frame approves payment, so a block producer SHOULD bound unpaid re-execution of a validation prefix that never approves, and MAY evict it after a bounded number of consecutive failed build attempts (PR #12213, merged Sep 29). This is local policy; the bound should tolerate transient failures such as a payer funded earlier in the same block.
 
@@ -374,13 +382,13 @@ The sponsor pays ETH gas; frame 2 repays the sponsor in ERC-20 tokens.
 | EIP-7702 | Complementary; 7702 accounts can also use frame transactions. Note: 7702-delegated accounts cannot currently use default code signature verification (gap identified by DanielVF) |
 | ERC-7562 | 8141's mempool rules are inspired by but simpler than 7562 (no staking/reputation) |
 | EIP-8175 | Competing alternative: flat capabilities + programmable fee_auth, 4 new opcodes |
-| EIP-8130 + EIP-8430 | Coinbase/Base's alternative, split on Oct 8 into sibling standards: EIP-8430 (pending) is a fixed-cost secp256k1 transaction type (`0x79`) with call phases, sponsorship, and 2D nonces, and EIP-8130 "Keystore Accounts" is an actor and authenticator registry that plugs into it. The Keystore also names EIP-8141 frame accounts as a consumer. Base lists EIP-8430 for its Everest upgrade. See [EIP-8130 + EIP-8430](/eip-8130) |
+| EIP-8130 + EIP-8430 | Coinbase/Base's alternative, split on Oct 8 into sibling standards: EIP-8430 (merged Nov 23) is a fixed-cost secp256k1 transaction type (`0x79`) with call phases, sponsorship, and 2D nonces, and EIP-8130 "Keystore Accounts" is an actor and authenticator registry that plugs into it. The Keystore also names EIP-8141 frame accounts as a consumer. Base lists EIP-8430 for its Everest upgrade. See [EIP-8130 + EIP-8430](/eip-8130) |
 | EIP-7997 | Canonical deterministic factory predeploy; recommended for cross-chain-stable factory addresses but no longer a hard dependency after PR #11567 (merged Apr 30) |
 | EIP-7392 | Signature registry; interoperability PR #11455 was closed without merge on Apr 23 |
 | EIP-8250 | Keyed-nonces sibling EIP, CFI for Hegotá since Sep 24. Keyed-nonce first use costs 97,920 state gas (#12279), each key 12,100 access gas with a block-access-list entry (#12457), and `nonce_seq == 2**64 - 1` marks single-use keys (#12511). `NONCE_MANAGER` is now a Nick's-method deployment at `0x8250968C...` (#12440). Open PR #12039 proposes keyed-nonce mempool concurrency |
 | EIP-8266 | Expiring-nonces sibling EIP (PR #11692 merged May 22, co-authored by nerolation and lightclient); second EIP in the compose-by-requires AA stack, with `requires` including both EIP-8141 and EIP-8250. Sentinel-mode (`tx.nonce == 2**64 - 1`) plus a `NONCE_RING` system contract; complements PR #11662's per-tx `EXPIRY_VERIFIER` frame by scoping nonces themselves to time windows |
 | EIP-8272 | Recent-roots sibling EIP, CFI for Hegotá since Sep 24. PR #12281 (merged Sep 4) removed its envelope field and `RECENTROOTREFLOAD` opcode in favor of a canonical `recent_root_verify` VERIFY frame, which ended the `0xb5` collision with `SIGDATACOPY`; the frame counts toward `MAX_VERIFY_GAS` (#12302) and its contract is a Nick's-method deployment at `0x8272D967...` (#12443) |
-| EIP-8288 | In-mempool signature and proof aggregation (PR #11772, merged Sep 9; renamed Sep 12). Adds `DEP_VERIFY = 4` frames and a block-level `recursive_stark` proof; recursive-STARK soundness is an explicit trust assumption, and only leanSPHINCS dependencies are usable until `LEANSTARK_SCHEME` is defined. Proof placement remains open |
+| EIP-8288 | In-mempool signature and proof aggregation (PR #11772, merged Sep 9; renamed Sep 12). Adds `DEP_VERIFY = 4` frames and a block-level `recursive_stark` proof; recursive-STARK soundness is an explicit trust assumption, and only leanSPHINCS dependencies are usable until `LEANSTARK_SCHEME` is defined. Proof placement is converging on hashes in the header with the proof in the execution payload (#12549); EIP-8512 adds the eth/74 messages to fetch it |
 | EIP-8397 | Frame Authenticator Signatures (leekt, PR #12244, merged Oct 14): adds the `AUTHENTICATOR (0x3)` signature scheme with a fixed 50,000-gas state-independent check and `SIGPARAM(0x04)` for `key_id` |
 | EIP-7906 | Transaction Assertions (CFI Sep 24; co-authored by lightclient and AnkushinDaniil since October): an `ASSERT = 3` frame mode plus `TXTRACE (0xb6)` and `EVENTDATACOPY (0xb7)` let a wallet attach onchain outcome checks; a failed assertion rolls the execution body back to the end of the validation prefix |
 | EIP-8369 | VOPS Profiles for FOCIL Eligibility (PR #12110, merged Sep 1, PFI Sep 2): end-of-payload and bounded-replay profiles for inclusion-list eligibility |
@@ -388,6 +396,8 @@ The sponsor pays ETH gas; frame 2 repays the sponsor in ERC-20 tokens.
 | ERC-8286 | First application-layer standard built on EIP-8141, merged as ERC PR #1794 on Jul 28. It defines how ERC-7579 modular accounts apply a validator module's returned approval mode through `APPROVE` during a VERIFY frame; ERC PR #2008 (Sep 13) adds declared protocol or contract execution routes |
 | ERC-7902 | Wallet capabilities rewritten for EIP-8141 (ERC PR #2091, merged Oct 20): EIP-5792 capabilities for paymaster frames, keyed nonces, expiry, recent roots, atomic frame batches, and `ASSERT` frames |
 | ERC-8403 / ERC-8421 (pending) | Account Authority Lifecycle (AnkushinDaniil) standardizes key add/rotate/revoke with a normative EIP-8141 binding; Frame Transaction Alternative Mempools (Yoav Weiss and the ERC-4337 team) defines a stake-and-reputation alternative mempool for frame transactions |
+| ERC-8339 (pending) | Receiver-Attested Transfers (muhammadaus): a DEFAULT guard frame in an atomic batch reverts unless the following SENDER frame is exactly the transfer the receiver consented to |
+| EIP-8455 / EIP-8504 | `RESERVOIR (0x4d)` reads a frame's `state_gas_left` (merged Nov 23); draft EIP-8504 carries leanSPHINCS signatures in EIP-8288 dependency frames without aggregation |
 
 ## Key Takeaway
 
@@ -396,6 +406,6 @@ A frame transaction is a sequence of purpose-labeled sub-calls. The protocol run
 ## Read Next
 
 - [EOA Support](/eoa-support) — what existing codeless accounts get for free, and how default code replaces EIP-7702 delegation for common cases.
-- [Feedback Evolution](/feedback-evolution) — how the spec got to its current shape through twenty-nine phases of community review.
+- [Feedback Evolution](/feedback-evolution) — how the spec got to its current shape through thirty phases of community review.
 - [Mempool Strategy](/mempool-strategy) — why the validation prefix is the way it is, and how the two-tier mempool handles everything that doesn't fit.
 - [Competing Standards](/competing-standards) — how EIP-8141 compares to EIP-8130, EIP-8175, EIP-8202, and the sibling proposals.

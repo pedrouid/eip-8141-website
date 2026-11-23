@@ -64,7 +64,7 @@ What this enables: default-code secp256k1 EOAs, smart accounts with bounded vali
 
 </div>
 
-Example 5 in the spec ([EOA Paying Gas in ERC-20s](/current-spec#5-eoa-paying-gas-in-erc-20s)) is the public sponsor shape. karlb (post #178, Oct 20) asked whether the example needs an explicit check that the ERC-20 transfer succeeded before user execution runs; the thread has no answer yet.
+Example 5 in the spec ([EOA Paying Gas in ERC-20s](/current-spec#5-eoa-paying-gas-in-erc-20s)) is the public sponsor shape. karlb (post #178) asked whether it needs a check that the ERC-20 transfer succeeded before user execution runs; matt agreed the omission "wasn't intentionally" made (#181), but a balance check would not propagate publicly, and no spec PR has followed.
 
 A newer risk: under EIP-7906, a sender's own `ASSERT` frame can roll back the execution body, including the ERC-20 repayment, while the sponsor's prefix payment stands. Open PR #12304 proposes an exempt flag; forshtat prefers ERC-8421's `pre_verify` frames. The ban on external storage reads is deliberate, so the public workaround stays economic.
 
@@ -74,7 +74,7 @@ A newer risk: under EIP-7906, a sender's own `ASSERT` frame can roll back the ex
 
 For use cases exceeding restrictive policy: **privacy protocols** that read nullifier state outside `tx.sender`, and **trustless ERC-20 paymasters** that read token storage.
 
-ERC-8421 (Yoav Weiss, Dror Tirosh, Alex Forshtat, Shahaf Nacson, and co-authors; opened Sep 22) is the first concrete specification. It defines a framework for alternative mempools with their own validation rulesets, plus a standard permissionless ruleset that is mostly backward compatible with ERC-7562: staking registry, reputation, per-entity verification budgets (`MAX_VERIFY_GAS_PER_ENTITY`), and a `pre_verify` frame subclass. Review aligned its nonce rules with EIP-8250 keyed nonces and exempted staked senders from the same-sender cap. It is not a precondition for shipping EIP-8141; clients ship restrictive first.
+ERC-8421 (Yoav Weiss, Dror Tirosh, Alex Forshtat, Shahaf Nacson, and co-authors; opened Sep 22) is the first concrete specification. It defines a framework for alternative mempools with their own validation rulesets, plus a standard permissionless ruleset that is mostly backward compatible with ERC-7562: staking registry, reputation, per-entity verification budgets (`MAX_VERIFY_GAS_PER_ENTITY`), and a `pre_verify` frame subclass. Review aligned its nonce rules with EIP-8250 and exempted staked senders from the same-sender cap; a skeptic (post #4) asked why it would succeed where ERC-4337 alternative mempools did not. It is not a precondition for shipping EIP-8141.
 
 Transactions outside both tiers remain consensus-valid and reach builders through private channels.
 
@@ -132,7 +132,7 @@ Frames + FOCIL + VOPS coexist for the majority of traffic. Edge cases pay per-tx
 
 Anything a relayer does for EIP-4337 can be expressed as an onchain contract under EIP-8141: **privacy rebroadcasters** repackage canonical-mempool transactions with witness branches, and **ERC-20 gas fronting** uses public or expansive-tier sponsors. EIP-4337 + EIP-7702 need relayers because validation does not run in-protocol. Whether onchain substitutes match bundlers' operational properties is open.
 
-The [Svalbard interop AA breakout](https://hackmd.io/@nixorokish/svalbard-aa-breakout) (Apr 27) added "no relayers for core functionality" to native AA's primary goals and deferred ERC-20 sponsorship to relayer-dependent paths. See [Feedback Evolution → Svalbard Interop AA Breakout](/feedback-evolution#svalbard-interop-aa-breakout). The practical implication is central to the [Developer Tooling bull case](/developer-tooling#bull-case-native-aa-with-powerful-defaults): wallet adoption reduces to "implement a new transaction type."
+The [Svalbard interop AA breakout](https://hackmd.io/@nixorokish/svalbard-aa-breakout) (Apr 27) made "no relayers for core functionality" a primary goal ([details](/feedback-evolution#svalbard-interop-aa-breakout)). This underpins the [Developer Tooling bull case](/developer-tooling#bull-case-native-aa-with-powerful-defaults): wallet adoption reduces to "implement a new transaction type."
 
 ---
 
@@ -140,11 +140,11 @@ The [Svalbard interop AA breakout](https://hackmd.io/@nixorokish/svalbard-aa-bre
 
 ### Mempool Health and Censorship Resistance
 
-Nodes that cannot validate frame transactions cannot maintain healthy mempools, propagate them, or enforce FOCIL inclusion lists covering them. The restrictive tier is validatable by minimal nodes, and FOCIL nodes default to it. Whether this suffices depends on FOCIL adoption breadth.
+Nodes that cannot validate frame transactions cannot propagate them or enforce FOCIL inclusion lists covering them. The restrictive tier is validatable by minimal nodes, and FOCIL nodes default to it; whether that suffices depends on FOCIL adoption, itself contested for Hegotá.
 
 ### Verification Budget
 
-Research since September argues 100k is too low for privacy. mmjahanara [measured](https://ethresear.ch/t/eip-8141-and-minimum-required-validation-budget-for-privacy-applications/25889) 211,828 gas for a one-note spend and 351,828 for a larger RAILGUN shape, recommending at least 250k; Nethermind measured about 236k for one withdrawal. Frames devnets run a 500k verification limit. Open PR #12301 would make 100k a propagation floor rather than a cap; lightclient objected that relaying above the floor needs a peer-capability signal.
+Research argues 100k is too low for privacy: mmjahanara [measured](https://ethresear.ch/t/eip-8141-and-minimum-required-validation-budget-for-privacy-applications/25889) 211,828-351,828 gas for pool spends, and Nethermind's [privacy pool on frames](https://ethresear.ch/t/a-privacy-pool-on-frame-transactions-what-works-and-the-case-that-does-not-yet/26223) needs 679,322 gas per withdrawal. Nethermind's [DoS benchmark](https://ethresear.ch/t/how-large-can-eip-8141s-validation-budget-be-a-mempool-dos-benchmark/26224) found 300k viable, and open PR #12644 would raise the cap to that, with Besu's support and nerolation's conditional agreement; nerolation's #12617 would stop counting calldata so PQ signature size alone cannot exceed it. Toni prefers keeping 100k because validation also sits on the builder and FOCIL path. Devnets run 500k. PR #12301 (a floor rather than a cap) stalled over the need for a peer-capability signal.
 
 ### Per-Sender Concurrency
 
@@ -156,11 +156,11 @@ The restrictive tier relies on a canonical paymaster recognized by runtime code 
 
 ### Replacement and Payer Exposure
 
-PR #12007 merged Jul 28. Pending alternatives share `(sender, nonce)` identity; replacements independently pass admission and raise both execution-fee fields. Reservations move atomically if the payer changes, aggregate exposure is balance-bounded, and eviction prioritizes invalid transactions, then nearest expiry, then lowest priority fee. Open PR #12321 would reorder admission so cheap checks precede simulation and treat payer balance changes as accounting-only. Open PR #12414 would replace the fee fields with one `max_fee`, which would change what reservations hold.
+PR #12007 merged Jul 28. Pending alternatives share `(sender, nonce)` identity and replacements independently pass admission. Since PR #12414 (Oct 22) reservations, aggregate payer exposure, and replacement bumps are all measured in `max_fee`, the upper bound of `max_cost` at any base fee. Eviction prioritizes invalid transactions, then nearest expiry, then lowest priority fee. Open PR #12321 would reorder admission so cheap checks precede simulation.
 
 ### Untracked Validation Dependencies
 
-Code adoption creates dependencies the policy does not yet track. EIP-8298 `SETCODEFROM` received 8141 mempool rules treating code that can call it as mutable (#12427). nezu511 (post #179, Oct 21) showed EIP-8151 makes `ecrecover` read the recovered address's code, which affects the canonical paymaster; the thread asks whether recovered addresses should become tracked dependencies.
+Code adoption creates new dependencies. EIP-8298 `SETCODEFROM` received 8141 mempool rules treating code that can call it as mutable (#12427). nezu511 (post #179) showed EIP-8151 makes `ecrecover` read the recovered address's code, which affects the canonical paymaster; Nethermind implemented tracking, and EIP-8151 PR #12653 (merged Nov 16) makes recovered signers tracked dependencies with a consent-split pending cap. Open PR #12670 points EIP-8141's rules at it, though ACDE #249 flagged EIP-8151 itself as high-risk.
 
 ### FOCIL Validity Profiles
 
@@ -168,11 +168,11 @@ EIP-8369 merged Sep 1 and is PFI for Hegotá. Profile 1 checks ordinary validity
 
 ### Encrypted Mempool Compatibility
 
-Encrypted mempools (like [LUCID/EIP-8184](https://eips.ethereum.org/EIPS/eip-8184)) hide transaction contents before inclusion, so nodes cannot check minimal fields for DoS prevention. The proposed answer routes encrypted transactions through the expansive tier and [onchain rebroadcasters](#why-frame-transactions-dont-need-relayers). See also [PQ Roadmap → Stage 4](/pq-roadmap#4-encrypted-mempools).
+Encrypted mempools (like [LUCID/EIP-8184](https://eips.ethereum.org/EIPS/eip-8184)) hide contents before inclusion, so nodes cannot run DoS checks; the proposed answer routes them through the expansive tier and [onchain rebroadcasters](#why-frame-transactions-dont-need-relayers). See also [PQ Roadmap → Stage 4](/pq-roadmap#4-encrypted-mempools).
 
 ### Transaction Propagation Fragility
 
-The restrictive tier's guarantee rests on every client implementing the same policy. If clients drift, the effective propagation surface shrinks to the intersection. Mitigations are social: reference implementations, conformance tests, and shared canonical paymaster bytecode. Breakout #7 found receipt and RPC inconsistencies across devnet clients, an early instance of this risk.
+The restrictive tier's guarantee rests on every client implementing the same policy; if clients drift, propagation shrinks to the intersection. Mitigations are reference implementations and conformance tests, and Breakout #8 planned mempool-validation reference tests after devnets showed receipt and RPC inconsistencies.
 
 ### Privacy Pools and the Three Gates {#privacy-pools-three-gates}
 
@@ -184,7 +184,7 @@ Nero_eth's [Three Gates to Privacy](https://ethresear.ch/t/frame-transactions-an
 | **FOCIL enforcement** | Per-tx 100k cap and per-IL 250k budget | Cumulative budget fits ~2 frame transactions; append-loop builder compliance imposes quadratic overhead |
 | **VOPS / AA-VOPS node validation** | Nodes carry only balance/nonce (VOPS) or a few slots per account (AA-VOPS) | Nullifier lookups are hash-keyed slots in an external contract; no fixed N suffices |
 
-Frame transactions already remove relayer trust: invalid proofs revert in `VERIFY` before gas is charged, so the sponsor can be paid from the withdrawal. The gates block inclusion, not payment. The post proposes a canonical-pool code-hash exemption, a ~400k VERIFY cap for canonical frames, validation-index FOCIL enforcement, a 1M per-inclusion-list budget, and relaxed nullifier reads. EIP-8369's claimed-index Profile 2 and the September budget research move the second and third proposals forward.
+Frames already remove relayer trust: invalid proofs revert in `VERIFY` before gas is charged. The gates block inclusion, not payment. The post proposes a canonical-pool exemption, a ~400k VERIFY cap, validation-index FOCIL enforcement, a 1M per-list budget, and relaxed nullifier reads; EIP-8369's Profile 2 and PR #12644 move the middle three forward.
 
 EIP-8272 covers a narrower part: transactions declare recent application roots in a canonical `recent_root_verify` frame (PR #12281, merged Sep 4), so validation reads verified roots instead of mutable pool storage. This helps recent-root availability and bounded eviction; it does not solve nullifier reads, proof cost, or the FOCIL budget. See [VOPS Compatibility → Status](/vops-compatibility#status).
 
@@ -197,7 +197,7 @@ EIP-8272 covers a narrower part: transactions declare recent application roots i
 - **Merkle branch escape hatch** (proposed): 4-8 kB today, 1-2 kB after binary tree.
 - **Trilemma**: Frames + FOCIL + VOPS coexist for most traffic. Edge cases pay per-tx cost or use the expansive tier.
 - **Relayer reduction** (proposed claim): privacy rebroadcasters and trustless ERC-20 sponsors are onchain contracts on the expansive tier; public ERC-20 sponsors propagate in the restrictive tier but carry frontrunning and `ASSERT`-rollback risk.
-- **Open questions**: verification budget (100k cap vs 250k+ privacy needs), per-sender concurrency (MATCHA), canonical paymaster adoption, untracked code dependencies (EIP-8151/EIP-8298), FOCIL profiles, encrypted mempool routing, propagation fragility, and the [three gates](#privacy-pools-three-gates).
+- **Open questions**: verification budget (100k cap vs the proposed 300k), per-sender concurrency (MATCHA), canonical paymaster adoption, untracked code dependencies (EIP-8151/EIP-8298), FOCIL profiles, encrypted mempool routing, propagation fragility, and the [three gates](#privacy-pools-three-gates).
 
 ---
 

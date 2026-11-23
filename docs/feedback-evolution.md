@@ -1099,4 +1099,72 @@ ERC-7902 was rewritten from ERC-4337 UserOperation capabilities to EIP-8141 fram
 
 karlb asked whether Example 3 needs a check that the ERC-20 repayment succeeded. nezu511 showed EIP-8151 makes `ecrecover` read account code, an untracked dependency for the canonical paymaster.
 
-**What to watch next**: #12414 at ACDE #248; #12502 and #12559 floor pricing; EIP-8288 proof placement; whether 7906 `ASSERT` rollbacks get a sponsor carve-out.
+**What to watch into Phase 30**: #12414 at ACDE #248; #12502 and #12559 floor pricing; EIP-8288 proof placement; whether 7906 `ASSERT` rollbacks get a sponsor carve-out.
+
+---
+
+## Phase 30: Fee Budget, PQ Urgency, and Hegotá Scoping (Oct 22 – Nov 23)
+
+*The last large envelope changes landed before Devcon, then post-quantum urgency reframed Hegotá: the scope debate moved from whether frames ship to how much ships with them and how PQ signatures enter the envelope.*
+
+### One Fee Budget and Committed Lengths (Merged)
+
+*lightclient — PRs #12414 and #12502, merged Oct 22*
+
+aelowsson's post #172 case for a single EIP-7999-style budget won once lightclient removed `TXPARAM(0x06)` to answer AnkushinDaniil's objection that validation could read a base-fee-dependent value. Besu still preferred full EIP-7999, so lightclient ran a last objection check on ACDE #248; nobody objected. #12502 closed brettf's padding grief with the length commitment the thread had converged on in posts #168-170.
+
+### Devnet-2 and a Frames-Core Priority (Governance)
+
+*ACDE #248 — Oct 22*
+
+bogota-devnet-2 added `max_fee`, EIP-8298, and EIP-8151 to the frames stack. Client teams ranked EIP-8250 and EIP-8272 as "Frames-core" and EIP-7906 fourth, but the vote to schedule the companions was postponed until after Devcon.
+
+### A Gas Change Reverted (Merged)
+
+*LukaszRozmej, svlachakis — PRs #12583 and #12587, Oct 25*
+
+A legacy-share gas change merged on one author's approval; nerolation said it "should have not been approved", and it was reverted within the hour.
+
+### Thread Questions Answered by Implementers (External)
+
+*matt, mannangoyal, nezu511 — posts #180-186, Oct 23 – Nov 11*
+
+matt agreed Example 3's missing repayment check "wasn't intentionally omitted" (#181). nezu511's EIP-8151 `ecrecover` dependency was resolved by Nethermind rather than the authors: tracked recovered signers with a consent-split cap, merged into EIP-8151 as PR #12653. mannangoyal's list of seven spec-vs-EELS gaps (#183) is unanswered.
+
+### How Big Should Validation Be? (Open)
+
+*nerolation, AnkushinDaniil — PRs #12617 and #12644; ethresear.ch, Nov 4-10*
+
+PQ signatures exceed 100k on size alone, so nerolation proposed excluding calldata from `MAX_VERIFY_GAS`. Nethermind's DoS benchmark and privacy-pool prototype (679,322 gas per withdrawal) backed raising the cap to 300k, which Besu supports; nerolation agreed "if it is fine at all clients" while warning about the FOCIL critical path.
+
+### leanSPHINCS: Scheme or Dependency Frame? (Open)
+
+*lightclient, nerolation, ilitteri — PRs #12616, #12668, #12672, Nov 4-17*
+
+lightclient sketched a native leanSPHINCS scheme (reusing the `0x3` id EIP-8397 already holds); nerolation countered that an `ARBITRARY` entry suffices, and zsfelfoldi (EIP-8288 post #14) argued for dropping enshrined leanSPHINCS. ethrex drafted EIP-8504 dependency frames as a minimal EIP-8288-compatible path.
+
+### PQ Urgency After Devcon (Governance)
+
+*ACDC #191 and Ethlabs pqai27 — Nov 11-12*
+
+Core devs agreed post-quantum and AI threats warrant urgency; Ethlabs withdrew its own EIP, writing that "Frames is on the critical path to pqai27".
+
+### Breakout #8 Leans Toward a PROOF Frame (External)
+
+*Frame Transaction Breakout #8 — Nov 17*
+
+The group leaned toward replacing the `signatures` list with an EIP-8288-compatible PROOF frame mode, deferring SSZ hashing over Besu's scope concern. #12616 is "not the target path"; K1 retirement is to run through 7702, #12506, and EIP-8151.
+
+### ACDE #249 Narrows Hegotá (Governance)
+
+*ACDE #249 — Nov 19*
+
+"Drop frames, enshrine PQ directly" drew no support. Teams landed between frames plus its three companions and a sub-10-EIP fork; Toni warned against shipping frames without the companions, lightclient pushed ML-DSA support over non-standard leanSPHINCS, and EIP-8151 was flagged high-risk. The frames spec targets completion by mid-December.
+
+### EIP-8130 + EIP-8430 Merge Their Transaction Type (External)
+
+*chunter-cb — EIP-8430 (PR #12385), merged Nov 23*
+
+It merged without the shared nonce manager raised in October, keeping a parallel lane beside frames.
+
+**What to watch next**: the PROOF-frame PR replacing signatures; #12644 and #12617 on the verify budget; written Hegotá scope positions before ACDE #250 (Dec 3); whether the companions reach SFI; whether FOCIL stays in Hegotá (ACDC #192).
