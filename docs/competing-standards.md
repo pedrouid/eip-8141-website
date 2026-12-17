@@ -4,7 +4,7 @@
 
 ## TL;DR
 
-Five general-purpose proposals sit between maximum generality (EIP-8141: arbitrary EVM in VERIFY frames) and maximum constraint (Tempo-like: fixed UX primitives). EIP-8141 and the Coinbase/Base pair EIP-8130 + EIP-8430 are the most active. In October that alternative was split into sibling standards: EIP-8430, a fixed-cost secp256k1 transaction type Base plans to ship, and EIP-8130, a Keystore that plugs into it and also names EIP-8141 frame accounts as a consumer. EIP-8130 + EIP-8430 wins on mempool simplicity; EIP-8141 wins on expressiveness, EOA defaults, and L1 status (SFI for Hegotá). Static sponsorship, shielded gas funding, and PQ-safe address derivation are complementary.
+Five general-purpose proposals sit between maximum generality (EIP-8141: arbitrary EVM in VERIFY frames) and maximum constraint (Tempo-like: fixed UX primitives). EIP-8141 and the Coinbase/Base pair EIP-8130 + EIP-8430 are the most active. In October that alternative was split into sibling standards: EIP-8430, a fixed-cost secp256k1 transaction type Base plans to ship, and EIP-8130, a Keystore that plugs into it and also names EIP-8141 frame accounts as a consumer. EIP-8130 + EIP-8430 wins on mempool simplicity; EIP-8141 wins on expressiveness, EOA defaults, and L1 status (SFI and the core of Hegotá's post-quantum fork). Static sponsorship, shielded gas funding, and PQ-safe address derivation are complementary.
 
 ---
 
@@ -55,7 +55,7 @@ EIP-8215/HCA addresses PQ-safe address derivation for new accounts.
 
 **EIP-8130 + EIP-8430** makes validation programmable but operationally predictable. The EIP-8430 transaction type gives today's EOAs batching, sponsorship, 2D nonces, and in-band delegation with fixed-cost secp256k1 validation; the EIP-8130 Keystore adds actors whose authenticators implement a pure `authenticate(hash, data) -> actorId` interface, with a canonical set that gives nodes known costs. The Keystore is transport-neutral, and EIP-8397 gives EIP-8141 frames an ABI-identical `AUTHENTICATOR` scheme, so the pair's authority layer can also serve frame accounts.
 
-**EIP-8202** takes a different angle entirely; it doesn't try to be an AA system. Instead, it solves signature agility and feature composition at the transaction envelope level. One execution payload, flat typed extensions, no new opcodes. The cost is no batching, no programmable validation, and no gas sponsorship (yet).
+**EIP-8202** is not an AA system; it solves signature agility and feature composition at the envelope level. One execution payload, flat typed extensions, no new opcodes. The cost is no batching, no programmable validation, and no gas sponsorship (yet).
 
 **EIP-XXXX (Tempo-like)** takes the most constrained approach, bundling the specific UX features wallets need today (batching, sponsorship, passkeys, validity windows, 2D nonces) into a single tx type with no new opcodes and no programmable validation. The cost is a fixed feature set that requires hard forks to extend, and no PQ strategy.
 
@@ -63,7 +63,7 @@ EIP-8215/HCA addresses PQ-safe address derivation for new accounts.
 
 | Proposal | Approach | Programmable Validation |
 |---|---|---|
-| **EIP-8141** | Arbitrary EVM in VERIFY frames. Account code defines its own sig scheme. No ECDSA dependency in the tx format. | Yes: any logic via account code + APPROVE |
+| **EIP-8141** | Proof frames: native secp256k1 and leanSPHINCS verifiers, or any contract verifier; account code checks claims. No ECDSA dependency in the tx format. | Yes: any logic via account code + APPROVE |
 | **EIP-8175** | Fixed signature scheme set (secp256k1, Ed25519). New schemes require hard fork. | No: sender auth is cryptographic only |
 | **EIP-8130 + EIP-8430** | Keystore authenticator contracts, PQ-ready once a PQ authenticator is canonical; the EIP-8430 type alone is secp256k1 only | Yes, within `authenticate(hash, data) -> actorId` plus actor policy gates |
 | **EIP-8202** | Typed `scheme_id` in authorization (secp256k1, P256, Falcon-512). New schemes added per EIP. | No: fixed cryptographic check per scheme |
@@ -71,7 +71,7 @@ EIP-8215/HCA addresses PQ-safe address derivation for new accounts.
 | **EIP-8223** | secp256k1 sender only. Not a decoupling proposal. | No |
 | **EIP-8224** | fflonk ZK proof verification. Not a decoupling proposal. | No |
 
-EIP-8141 is PQ-ready through account code, `ARBITRARY` witnesses, EIP-8397 authenticators, and EIP-8288 aggregation. EIP-8130 + EIP-8430 is PQ-ready once a PQ authenticator is canonical in the Keystore. Key rotation: the EIP-8130 Keystore has native, cross-chain actor changes; EIP-8141 leaves it to account code, with ERC-8403 proposing a shared authority lifecycle. EIP-8223 rotates via `authorize(newEOA)`.
+EIP-8141 is PQ-ready through a native leanSPHINCS verifier, contract verifiers, and later EIP-8288 aggregation. EIP-8130 + EIP-8430 is PQ-ready once a PQ authenticator is canonical in the Keystore. Key rotation: the EIP-8130 Keystore has native, cross-chain actor changes; EIP-8141 leaves it to account code, with ERC-8403 proposing a shared authority lifecycle. EIP-8223 rotates via `authorize(newEOA)`.
 
 ### Gas Sponsorship
 
@@ -109,7 +109,7 @@ EIP-8141 is PQ-ready through account code, `ARBITRARY` witnesses, EIP-8397 authe
 | **EIP-8223** | Implement new tx type. Payer calls `authorize(sender)` on registry. | Payer registry predeploy only. |
 | **EIP-8224** | Implement new tx type. User deposits into fee-note contract, generates ZK proof. | Fee-note contracts + proof generation tooling. |
 
-On EVM changes: EIP-8141 requires 7 new opcodes and a frame execution model; EIP-8175 requires 4. EIP-8130 + EIP-8430 and the rest require none. EIP-8141's advantage is that default code gives EOAs AA features without deployment or registration, and ERC-7902 now exposes the frame family to apps through one EIP-5792 capability set.
+On EVM changes: EIP-8141 requires 6 new opcodes and a frame execution model; EIP-8175 requires 4. EIP-8130 + EIP-8430 and the rest require none. EIP-8141's advantage is that default code gives EOAs AA features without deployment or registration, and ERC-7902 now exposes the frame family to apps through one EIP-5792 capability set.
 
 ### Mempool Strategy
 
@@ -129,7 +129,7 @@ On tracing: EIP-8141 requires EVM tracing for custom validation, bounded by the 
 
 | Proposal | EOA Support | Account Creation | Async Execution | Cross-Chain |
 |---|---|---|---|---|
-| **EIP-8141** | Protocol-native default code (ECDSA secp256k1; canonical low-`s` P256 outer signatures require account code, #11984) | DEFAULT deploy frame through any trace-compatible factory | Incompatible | Full blob support through EIP-7594 (#11985) |
+| **EIP-8141** | Protocol-native default code (secp256k1 claims; set-delegate migrates to a PQ wallet via EIP-7851) | DEFAULT deploy frame through any trace-compatible factory | Incompatible | Full blob support through EIP-7594 (#11985) |
 | **EIP-8175** | secp256k1 native; Ed25519 creates new addresses | Not addressed | Partially (fee_auth needs EVM) | Not addressed |
 | **EIP-8130 + EIP-8430** | Native secp256k1; no auto-delegation after the split | CREATE2 via `account_changes` | Compatible | Yes: Keystore `chain_id = 0` replays |
 | **EIP-8202** | secp256k1 EOAs keep address; P256/Falcon create new | Not addressed | Compatible | Not addressed |

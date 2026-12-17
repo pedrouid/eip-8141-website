@@ -1101,36 +1101,115 @@ An implementation-driven audit propagated the repaired signatures-list and gas m
 
 **Key review discussion**: EIP-8288's proof placement converged on carrying the proof in the execution payload with only hashes in the header (#12549, approved but unmerged), after the block-body alternative #12479 closed Nov 17 on size grounds; EIP-8512 assumes that layout.
 
+## EIP-8288 Proof Moves to the Payload — November 24, 2026
+
+*nerolation — PR #12549 (EIP-8288), merged November 24, 2026; Marchhill — PR #12423 (EIP-8437), merged November 23, 2026*
+
+- **Block structure**: the recursive aggregation proof leaves the block header; the header carries `dependency_proof_hash` and `block_deps_hash`, and the proof travels in the execution payload.
+- **Networking**: EIP-8437 eth/75 propagates EIP-8288 proof wrappers through the mempool.
+
+**Key review discussion**: the block-body alternative #12479 closed on proof-size grounds. Both now sit beside the PROOF-frame redesign below, which back-ported EIP-8288's claim idea into EIP-8141 itself.
+
+## Proof Frames Replace the Signatures List — December 5, 2026
+
+*lightclient — PR #12714, merged December 5, 2026 (titled as an EIP-7906 update)*
+
+- **Envelope**: removes the outer `signatures` list; signatures and other proofs travel in leading `PROOF` frames.
+- **Frame modes**: adds `PROOF = 3`. Proof frames form a contiguous prefix with no flags, no value, and no state gas, and are charged their full execution limit. EIP-7906 `ASSERT` moves to 4 and EIP-8288 `DEP_VERIFY` to 5.
+- **Verifiers**: `ARBITRARY` becomes "any contract verifier", run in a new pure context with its own access sets; protocol verifiers become claim-only reserved addresses for secp256k1, P-256, and leanSPHINCS. A failing claim invalidates the transaction.
+- **Opcodes**: removes `SIGPARAM` and `SIGDATACOPY`; adds `HASCLAIM (0xb4)`. `TXPARAM` loses the signature count and moves state gas left to `0x0B`.
+- **Default code**: VERIFY now requires a secp256k1 claim for the target over the signature hash; the signature-index rule is gone, and a PROOF frame targeting a codeless account reverts.
+- **Hashing**: proofs are elided to `[claim, len(proof)]` in the signature hash, and a new identifying transaction hash, `keccak(0x06 || rlp([sig_hash, witness_hash]))`, is used for RPC and gossip.
+- **Gas and mempool**: verification is paid from the proof frame's own limit rather than intrinsic gas; any number of proof frames may precede the recognized prefixes and count toward `MAX_VERIFY_GAS`; protocol-verifier claims are checked statelessly first; the canonical paymaster switches from `ecrecover` to `HASCLAIM`.
+
+**Key review discussion**: the PR body says it back-ports EIP-8288's mode-based claims so frames "ship with a good PQ signature scheme from day 1." AnkushinDaniil and VanshSahay pushed on transaction-hash stability, producing the `witness_hash`; full segregated witnesses were deferred to a follow-up EIP. qu0b proposed a 118-opcode allowlist for the pure context, which was not adopted. gurukamath asked how protocol verifiers behave outside proof frames and requested `PROOF = 3`. soispoke's review flagged a sender-`SELFDESTRUCT` replay that is still open (#12898, #12946). ACDT #105 (Nov 30) had chosen PROOF frames over the signatures list, a claims list, a hybrid, and EIP-8504.
+
+**Significance**: The largest structural change since the signatures list itself (#11481, May 22); it touches every spec area, adds a mode, and replaces two opcodes.
+
+## Unsigned Proofs and Reserved Nonce Keys — December 7, 2026
+
+*soispoke — PRs #12848 and #12852, merged December 7, 2026*
+
+- **#12848**: removes `PROOF_COMMIT_FLAG`, added two days earlier, so proof bytes are never signed; only claims and proof lengths are.
+- **#12852**: adds a reserved `nonce_keys` field, which must be empty, ahead of `nonce` in the payload so a transaction keeps the same encoding and signature hash if EIP-8250 keyed nonces activate later; soispoke joins the EIP's authors.
+
+**Key review discussion**: the flag only pinned which valid proof a transaction carried, and a contract verifier can pin its own proof when needed; dropping it also keeps signing unordered so a sponsor can sign after the sender. gurukamath's competing envelope (#12846) closed in favor of #12852.
+
+## Verifier-Defined Claims Reverted — December 9, 2026
+
+*soispoke — PRs #12867 and #12881; tcoratger — PR #12826; all merged December 9, 2026*
+
+- **#12867** (claim/witness split, verifier-defined statements, transaction hash equal to the signature hash) auto-merged before review and was reverted by **#12881** 24 minutes later; the spec is unchanged.
+- **#12826** repointed the leanSPHINCS definition to the leanVM crate, superseded two days later.
+
+**Key review discussion**: kevaundray warned that making the transaction hash the signature hash means a signature over one is a signature over the other. The ideas continue in drafts #12882 (proof-free transaction hash) and the variable-length claims of #12931.
+
+## Set-Delegate and a Frame-Wide Floor — December 10, 2026
+
+*nerolation — PRs #12853 and #12559, merged December 10, 2026*
+
+- **Default code** (#12853, titled as an EIP-7851 update): a self-`SENDER` frame with `0xca5eb5e1 || delegate` and a proven secp256k1 claim writes the EIP-7851 marker `0xef0101 || delegate` at frame end, permanently disabling the account's ECDSA key. Charges 9,000 execution and 35,190 state gas.
+- **Requires**: adds EIP-7851. **Mempool**: bans `SETSELFDELEGATE` in the validation prefix.
+- **Floor** (#12559): `calldata_floor_gas = 12,000 + 64 * sum(len(rlp(frame)))`, pricing every encoded frame byte; per-frame and value costs leave the floor side. Blob-hash pricing was dropped to EIP-8131.
+
+**Key review discussion**: delegate checks moved into the EIP-7851 opcode, and a required atomic batch was dropped so default code does "no more than the opcode or a 7702 migrator would"; jochem-brouwer approved, and a companion DELEGATECALL ban (#12858) was dropped by agreement on the PQ EL call. The floor change answered jochem-brouwer's finding that maximum-value frames could also break the 8 MiB RLP block limit.
+
+**Significance**: Makes EIP-7851 the migration path inside EIP-8141 itself, matching the PQ-EL breakout's choice of EIP-7851 over EIP-8298, even though the Hegotá meta-EIP still lists EIP-7851 as declined.
+
+## FOCIL Declined and leanSPHINCS Parameters — December 11, 2026
+
+*benjaminion — PR #12908 (EIP-8081); nerolation — PR #12912; both merged December 11, 2026*
+
+- **Governance**: FOCIL (EIP-7805) moves from Scheduled to Declined for Inclusion in Hegotá after ACDC #193; EIP-8483 post-quantum material registration and two other consensus-layer EIPs move to Scheduled. EIP-8141 stays SFI.
+- **leanSPHINCS**: follows the ethereum/lean-sphincs specification: a 36-byte public key, a 5,646-byte signature, and 21,200 gas.
+- **P-256**: removes `P256_VERIFIER` and `SECP256R1N`, with no stated rationale; passkeys now need a contract verifier.
+
+**Key review discussion**: FOCIL's champions withdrew at ACDE #250 after a Dec 2 post-quantum advisory and a reported classical attack on elliptic curves pushed Hegotá toward a minimal PQ fork. A rationale paragraph still names the removed P-256 verifier.
+
+**Significance**: Removes Hegotá's other scheduled headliner and fixes the first concrete post-quantum signature parameters in the spec.
+
+## 40-Byte Signing Hash — December 17, 2026
+
+*soispoke — PR #12931, merged December 17, 2026*
+
+- **Signature hash**: the first 40 bytes of the same Keccak-256 sponge; the 32-byte hash is its prefix. New `TXPARAM(0x10)` returns bytes 8 to 40.
+- **Claims**: variable-length `k || m || key || msg` with 32 to 64-byte keys and messages; a 32- or 40-byte zero `msg` stands for the corresponding signature hash. The 36-byte leanSPHINCS key goes directly in `key`.
+- **HASCLAIM**: now compares a 66 to 130-byte memory slice.
+- **Paymaster**: the canonical paymaster is recognized against normative runtime templates.
+
+**Key review discussion**: the wider hash supports 40-byte leanSPHINCS messages without padding, targeting 160-bit classical collision resistance. benaadams asked for the standard SHAKE256 with a 320-bit output instead of a truncated Keccak sponge; that is open as #12954, in line with the interop decision log.
+
+**Significance**: Changes the signature-hash definition, a `TXPARAM` selector, the claim format, and an opcode's interface.
+
 ## Active/Open PRs
 
-*As of November 23, 2026.*
+*As of December 17, 2026.*
 
 ### Base EIP-8141
 
-- **[#12644](https://github.com/ethereum/EIPs/pull/12644), raise `MAX_VERIFY_GAS` to 300,000** (AnkushinDaniil): backed by a privacy-pool budget of about 236k and Nethermind benchmarks of 3.1-5.3 ms median reject time across seven clients; Besu supports it, and nerolation agreed "if it is fine at all clients" while flagging the FOCIL critical path. Needs one author approval.
-- **[#12617](https://github.com/ethereum/EIPs/pull/12617), exclude calldata cost from `MAX_VERIFY_GAS`** (nerolation, draft): count only signature verification, not frame or signature data, so PQ signature size alone cannot exceed the cap.
-- **[#12559](https://github.com/ethereum/EIPs/pull/12559), price frame and signature entries at the floor** (nerolation, draft): rebased after #12502; lightclient said it "generally makes sense".
-- **[#12616](https://github.com/ethereum/EIPs/pull/12616), add leanSPHINCS** (lightclient, draft): a native scheme `0x3` with a 32-byte public-key signer, 7,740-byte signatures, and 12,600 gas. It reuses the `0x3` id that EIP-8397's `AUTHENTICATOR` already holds, and Breakout #8 called it "not the target path".
-- **[#12668](https://github.com/ethereum/EIPs/pull/12668), SPHINCS through `ARBITRARY`** (nerolation, draft): states that a SPHINCS account needs no new scheme, reading its witness with `SIGDATACOPY`.
-- **[#12596](https://github.com/ethereum/EIPs/pull/12596), `EXTCODEHASH` of precompiles** (yperbasis): bans it during validation because funding an empty precompile flips the result.
-- **[#12642](https://github.com/ethereum/EIPs/pull/12642), blob fee can lower `GASPRICE`** (AnkushinDaniil): clarification of #12569.
-- **[#12656](https://github.com/ethereum/EIPs/pull/12656), SENDER frame invalid before execution** (AnkushinDaniil): lets builders drop transactions whose first SENDER frame has no prior execution approval.
-- **[#12670](https://github.com/ethereum/EIPs/pull/12670), `ecrecover` signer dependency** (Mannan-Goyal): points the 8141 mempool rules at EIP-8151's recovered-signer tracking.
-- **[#12505](https://github.com/ethereum/EIPs/pull/12505), signer key authority** (Marchhill) and **[#12506](https://github.com/ethereum/EIPs/pull/12506), set code from default code** (AnkushinDaniil): Breakout #8 named #12506 plus EIP-8151 the K1 retirement path; lightclient will hold #12506 until EIP-8298 is SFI.
-- **[#12321](https://github.com/ethereum/EIPs/pull/12321), early rejection and payer revalidation** (sm-stack), **[#12301](https://github.com/ethereum/EIPs/pull/12301), `MAX_VERIFY_GAS` as a floor** (AnkushinDaniil), **[#12494](https://github.com/ethereum/EIPs/pull/12494), trace-rule clarifications** (Marchhill), and **[#12537](https://github.com/ethereum/EIPs/pull/12537), refunds and block limits** (soispoke): no author review yet.
-- **[#12041](https://github.com/ethereum/EIPs/pull/12041), canonical paymaster bytecode** (Marchhill) and **[#12252](https://github.com/ethereum/EIPs/pull/12252), expiry `valid_after`** (nerolation, draft): stalled; spencer-tb asked whether #12252 is still wanted.
-- **Planned, no PR yet**: Breakout #8 leaned toward removing the `signatures` list in favor of an EIP-8288-compatible PROOF frame mode, and toward SSZ hashing, both targeted before mid-December.
+- **[#12954](https://github.com/ethereum/EIPs/pull/12954), SHAKE256 signing hash** (spencer-tb): replaces the truncated Keccak sponge with SHAKE256 at 320 bits, following benaadams' review and the interop decision log.
+- **[#12932](https://github.com/ethereum/EIPs/pull/12932), 40-byte leanSPHINCS** (soispoke, draft): 40-byte keys and messages, 6,772-byte signatures, 23,500 gas; intended to activate with #12931.
+- **[#12882](https://github.com/ethereum/EIPs/pull/12882), transaction hash without proofs** (soispoke, draft): a proof-free identifying hash with a domain-separated signature hash.
+- **[#12845](https://github.com/ethereum/EIPs/pull/12845), SSZ with tree hashes** (etan-status): the frame transaction, frames, and receipt as SSZ; three options, deferred to an in-person workshop.
+- **SELFDESTRUCT replay**: a sender that is deployed and self-destructs can reset its nonce and replay the transaction. Competing fixes: ban `SELFDESTRUCT` in frame transactions ([#12946](https://github.com/ethereum/EIPs/pull/12946), spencer-tb; chfast objects), apply EIP-6780 per frame ([#12898](https://github.com/ethereum/EIPs/pull/12898), chfast), approve only in VERIFY frames ([#12907](https://github.com/ethereum/EIPs/pull/12907), chfast), and a security note on address-collision replay ([#12951](https://github.com/ethereum/EIPs/pull/12951)).
+- **[#12851](https://github.com/ethereum/EIPs/pull/12851), ECDSA `msg` mod n** (soispoke): reject a message that is zero modulo the curve order, a forgery path for anyone who knows the public key.
+- **[#12617](https://github.com/ethereum/EIPs/pull/12617), data outside the VERIFY limit** (nerolation, draft) and **[#12919](https://github.com/ethereum/EIPs/pull/12919), cheaper proof-byte floor** (nerolation, draft): both agreed at the interop, pending rebase; the decision log suggests 48-50 gas per proof byte.
+- **[#12644](https://github.com/ethereum/EIPs/pull/12644), `MAX_VERIFY_GAS` to 300,000** (AnkushinDaniil): three non-author approvals, but lightclient is holding it: "Now that we are drastically downscoping, we might not raise this value until a bit later."
+- **Default-account direction**: set-key for any verifier ([#12803](https://github.com/ethereum/EIPs/pull/12803), nerolation, draft; contested as an enshrined wallet), a default-code flag for 7702 accounts ([#12938](https://github.com/ethereum/EIPs/pull/12938)), `SETSELFDELEGATE` in initcode ([#12947](https://github.com/ethereum/EIPs/pull/12947), decided at interop), and dropping the EIP-8298 conditionals ([#12905](https://github.com/ethereum/EIPs/pull/12905)).
+- **Validity and wording**: fee caps at `2**128` (#12863), nonce overflow in `APPROVE` (#12864), `chain_id` bounds (#12775), halts as reverts (#12776), `APPROVE` in static contexts (#12827), scope flags on every mode but PROOF (#12839), `APPROVE_SCOPE_NONE` naming (#12821, #12909), frame-context detection advice (#12870), blob announcement size (#12834), and SETCODEFROM trace rules (#12819, #12865).
+- **Older carry-overs**: #12505 (signer key authority, now a claim-model gap), #12494, #12537, #12596, #12642, #12656, #12321, #12301, #12252, #12041 (stale after the paymaster templates), and #12506 (superseded by set-delegate).
+- **Obsolete after #12714, still open**: #12616, #12668, #12708, #12820, #12930, #12838; #12872 is an explicitly do-not-merge plain-English summary.
 
 ### Sibling and Related EIPs
 
-- **EIP-8288 follow-ups**: proof placement in the execution payload ([#12549](https://github.com/ethereum/EIPs/pull/12549), nerolation, approved by frisitano); Marchhill's stack on wrappers and admission ([#12590](https://github.com/ethereum/EIPs/pull/12590)), proof reuse (#12595), executable-only aggregation (#12628), dependency-frame placement (#12632), committed verification keys (#12667), and proof-carrying inclusion lists ([#12475](https://github.com/ethereum/EIPs/pull/12475)); calldata-floor coverage (#12510), DEP_VERIFY placement (#12324), and switching to an 8141 scheme id ([#12657](https://github.com/ethereum/EIPs/pull/12657), waiting on #12616). Networking companion EIP-8437 ([#12423](https://github.com/ethereum/EIPs/pull/12423)) was asked to move to eth/75.
-- **[#12672](https://github.com/ethereum/EIPs/pull/12672), EIP-8504 Dependency frames for leanSPHINCS** (ilitteri): native leanSPHINCS through EIP-8288's mode-4 frame without aggregation; ethrex asks for PFI at ACDE #250.
-- **[#12664](https://github.com/ethereum/EIPs/pull/12664), Batched Generic Proof Dependencies** (Marchhill): enables `LEANSTARK_SCHEME` with batched leaf proofs.
-- **[#12663](https://github.com/ethereum/EIPs/pull/12663), EIP-8497 FOCIL omission witnesses for frame transactions** (AnkushinDaniil).
-- **[#12604](https://github.com/ethereum/EIPs/pull/12604), EIP-8479 Post-Quantum PeerDAS** (frisitano): requires EIP-8141 and EIP-8288 and carries blob transactions as frame transactions.
-- **[#12659](https://github.com/ethereum/EIPs/pull/12659), EIP-8250 single-use keyed transactions** (AnkushinDaniil), **[#12538](https://github.com/ethereum/EIPs/pull/12538), EIP-8266 under EIP-8250**, and **[#12039](https://github.com/ethereum/EIPs/pull/12039), keyed concurrency**: no author review.
-- **[#12304](https://github.com/ethereum/EIPs/pull/12304), EIP-7906 `ASSERT_EXEMPT` flag** (chiranjeev13): forshtat still opposes; Breakout #8 accepted that assertions may not work with paymaster transactions in the public mempool at first.
-- **[#12394](https://github.com/ethereum/EIPs/pull/12394) and [#12396](https://github.com/ethereum/EIPs/pull/12396), FOCIL Profile 2** (Marchhill); **[#12075](https://github.com/ethereum/EIPs/pull/12075), EIP-8361** (changes requested Nov 3); **[#12503](https://github.com/ethereum/EIPs/pull/12503), EIP-8131 frame coverage**; **[#12310](https://github.com/ethereum/EIPs/pull/12310)**, **[#12077](https://github.com/ethereum/EIPs/pull/12077)**, and **[#12047](https://github.com/ethereum/EIPs/pull/12047)**: unchanged.
+- **Post-quantum verifiers**: ML-DSA-44 ([#12902](https://github.com/ethereum/EIPs/pull/12902), Marchhill, draft) and SLH-DSA-SHAKE-256s/f ([#12945](https://github.com/ethereum/EIPs/pull/12945), lightclient and Ansgar Dietrichs) protocol verifiers for proof frames; both claim addresses `0x81a4`/`0x81a5`. Ansgar said ML-DSA acceleration will not ship on L1.
+- **EIP-8288**: [#12787](https://github.com/ethereum/EIPs/pull/12787) would drop its own mode and aggregate leanSPHINCS proof frames directly (stale on sizes); #12710 targets the removed signatures list.
+- **EIP-8250**: [#12855](https://github.com/ethereum/EIPs/pull/12855) rebuilds it on 8141's reserved `nonce_keys`; #12814, #12659, and #12039 remain open.
+- **EIP-8209**: [#12869](https://github.com/ethereum/EIPs/pull/12869) moves `COMMIT`/`REVEAL` to 6/7 to end the mode-5 collision with EIP-8288.
+- **EIP-8151**: [#12949](https://github.com/ethereum/EIPs/pull/12949) would replace the transient-storage vouch (#12862) with a `VOUCH` precompile because transient storage clears between frames.
+- **EIP-8272**: [#12822](https://github.com/ethereum/EIPs/pull/12822) places the recent-root verifier after the proof frames. **EIP-7906**: #12719 and #12304.
+- **New drafts**: State Conditions for Frame Transactions ([#12953](https://github.com/ethereum/EIPs/pull/12953)) and Relay Frame Validity Conditions ([#12952](https://github.com/ethereum/EIPs/pull/12952)) by cskiraly; EIP-8555 State Gas Refill on SELFDESTRUCT ([#12892](https://github.com/ethereum/EIPs/pull/12892)) with 8141 companion #12893; EIP-8504 ([#12672](https://github.com/ethereum/EIPs/pull/12672)), not updated since #12714.
+- **Unchanged**: #12538 (EIP-8266), #12075 (EIP-8361), #12503 (EIP-8131), #12604 (EIP-8479), #12784 (EIP-8437), #12077, #11480.
 
 ## Rejected/Closed PRs
 
@@ -1332,3 +1411,13 @@ An implementation-driven audit propagated the repaired signatures-list and gas m
 - **#12473 and #12518**: consolidated into #12590 or already covered by #12435.
 - **#12479**: proof-in-body placement closed in favor of payload placement in #12549 because of proof size.
 - **#12655**: a raw-witness admission amendment to EIP-8437, closed without comment as the batched-proof design moved to #12664.
+
+### PRs #12670, #12846, and #12858: Superseded by the proof-frame model (closed December 7 – 15)
+
+- **#12670**: the canonical paymaster now checks a claim instead of calling `ecrecover`, and recovered-signer rules live in EIP-8151.
+- **#12846**: gurukamath's `nonce_keys, nonce_seq` envelope closed eight minutes after opening in favor of #12852.
+- **#12858**: a ban on DELEGATECALL to `SETSELFDELEGATE`, dropped by agreement on the PQ EL call.
+
+### PRs #12394, #12396, #12475, and #12657: FOCIL and EIP-8288 inclusion work (closed November 25 – December 16)
+
+- FOCIL Profile 2 and proof-carrying inclusion lists closed once FOCIL was declined for Hegotá ("FOCIL was declined for inclusion"); #12657's 8141 scheme id became moot when the signatures list was removed.

@@ -9,7 +9,8 @@ EIP-8141 makes existing EOAs first-class AA users with no migration, no smart-ac
 - **Replaces EIP-7702 delegation for common cases**. No `set_code` tx, no persistent delegate, no extra signing ceremony.
 - **Per-transaction, not persistent**. Default code is protocol logic, not state on the account. Nothing is recorded on-chain.
 - **Composable per-transaction**. The wallet picks the frame composition for each transaction.
-- **EOA can act as a paymaster**. An ETH-funded EOA can sponsor via payment-only default code using signature index `1`, while the sender uses index `0`.
+- **EOA can act as a paymaster**. An ETH-funded EOA can sponsor via payment-only default code; each codeless signer proves its own secp256k1 claim in a leading `PROOF` frame.
+- **One-transaction post-quantum migration**. A set-delegate operation in default code (Dec 10) moves an EOA to a wallet and permanently disables its ECDSA key through EIP-7851, the path chosen for Hegotá's post-quantum fork.
 - **Custom account code remains available**. Accounts that need richer logic can still deploy code, which overrides default code.
 - **DEFAULT frames serve positional roles**. First frame for account deployment, last frame for paymaster post-op refunds.
 
@@ -24,22 +25,21 @@ Every EOA gets the following behavior without opt-in, deployment, or signed auth
 ### VERIFY mode
 
 1. Require `frame.target == tx.sender` unless the approval scope is payer-only (`0x1`). Payment-only approval can target a different EOA paymaster.
-2. Read approval scope from the flags field: `scope = frame.flags & 3`. If `scope == 0`, revert.
-3. Select `sig_index = 0` when the scope includes execution; otherwise select index `1` for payment-only approval.
-4. Require `tx.signatures[sig_index]` to be a `SECP256K1` entry with empty `msg` whose resolved signer equals the resolved frame target. Empty signer metadata resolves to `tx.sender`.
-   - `0x1` (`SECP256K1`): require a 65-byte `v || r || s` signature, `v` in `{0, 1}`, canonical non-zero `r`, low-`s`, and `resolved_target == ecrecover(sig_hash, sig)`.
-   - Anything else: revert.
-5. Call `APPROVE(scope)`.
+2. Read approval scope from the flags field: `scope = frame.flags & 3`. If `scope == 0` or `frame.data` is non-empty, revert.
+3. Require that the transaction proves the claim `(SECP256K1_VERIFIER, leftpad32(resolved_target), compute_sig_hash(tx))`: a leading `PROOF` frame to the secp256k1 verifier (`0x81a1`, provisional) whose key is the EOA's address, whose `msg` is 32 zero bytes (standing for the signature hash), and whose proof is a 65-byte `v || r || s` with `v` in `{0, 1}`, canonical `r`, and low-`s`.
+4. Call `APPROVE(scope)`.
 
-PR #11481 (merged May 22) moved per-tx signatures out of `frame.data` and into a dedicated outer `signatures` list. PR #11814 (merged Jul 7) replaced the linear scan with index `0`; PR #11954 (merged Jul 17) restored codeless EOA sponsorship by assigning payment-only approval to index `1`. PR #11937 (merged Jul 17) pinned secp256k1 recovery-id and canonical low-`s` encoding. The outer list has three schemes: `ARBITRARY (0x0)`, `SECP256K1 (0x1)`, and `P256 (0x2)`. Each `ARBITRARY` entry costs 100 gas; `SIGPARAM` exposes its length and `SIGDATACOPY` copies its witness bytes after PR #12187. P256 is protocol-validated with canonical low-`s`, so wallets must normalize high-`s` output even though the P256 precompile accepts it. PR #11621 (merged May 11) removed the P256 branch from default code. Hardware wallets and passkey-based accounts that need P256 must still ship that logic themselves. secp256k1 ECDSA is the only signature scheme that ships in protocol-level default code.
+Signature placement changed twice in 2026. PR #11481 (May 22) moved signatures out of `frame.data` into an outer `signatures` list, with index rules for sender and sponsor (#11814, #11954). PR #12714 (Dec 5) replaced the list with `PROOF` frames, so default code now looks a claim up by key instead of by position. The P-256 verifier that PR #12714 added was removed by PR #12912 (Dec 11); secp256k1 is the only scheme default code accepts, and passkey or post-quantum accounts deploy code (or delegate) and check their own claims with `HASCLAIM`. A `PROOF` frame that targets a codeless account reverts, because an account without code is not a verifier.
 
 Default code has no execution gas of its own. Since PR #12211 (merged Aug 20), every frame pays its resolved target's warm/cold access at entry, so a default-code `self_verify` pays 100 gas for the pre-warmed sender and a separate codeless sponsor pays 2,600 on first touch, the same as a contract payer. A default-code `VERIFY` frame declared with zero execution budget is now invalid.
 
-The split index rule supports two distinct codeless EOAs in one transaction: the sender's execution-approving signature occupies index `0`, and a payment-only EOA sponsor's signature occupies index `1`. A distinct sponsor entry carries the sponsor address in `signer`; leaving it empty would resolve to `tx.sender`. Combined execution-and-payment approval still uses index `0` because its scope includes execution.
+Two distinct codeless EOAs can share one transaction: the sender and a payment-only EOA sponsor each add a secp256k1 proof frame keyed to their own address, and each default-code VERIFY frame checks its own target's claim. Each proof frame costs 475 gas plus 100 for warm access plus 3,000 for secp256k1 verification, charged in full from its execution limit.
 
 ### SENDER mode
 
-Top-level value transfer succeeds. PR #11621 (merged May 11) changed default code so that `SENDER` frames no longer revert. The frame's value (per [PR #11534](https://github.com/ethereum/EIPs/pull/11534), Apr 16) is transferred to `tx.sender` at the top-level call boundary using ordinary CALL value-transfer semantics, then the frame returns with empty data. The earlier RLP-encoded call-list payload was removed by PR #11577 (Apr 29); multi-call sequences now compose at the frame-list level via batching, not inside a single frame's payload. Atomic semantics come from the [atomic batch flag (bit 2 of `flags`)](https://eips.ethereum.org/EIPS/eip-8141#mode-flags), valid only on DEFAULT and SENDER frames after PRs #11955 and #11987.
+**Set-delegate** (PR #12853, merged Dec 10): a `SENDER` frame to `tx.sender` whose data is `0xca5eb5e1 || delegate` (24 bytes), in a transaction that proves the sender's secp256k1 claim, writes `0xef0101 || delegate` at the end of the frame. That is EIP-7851's marker: the account now runs `delegate`'s code and its ECDSA key is permanently disabled. Default code charges 9,000 execution gas and 35,190 state gas. The operation is irreversible and a bad delegate bricks the account, so wallets are advised to batch it with a first use of the new key.
+
+Any other `SENDER` frame: top-level value transfer succeeds. PR #11621 (merged May 11) changed default code so that `SENDER` frames no longer revert. The frame's value (per [PR #11534](https://github.com/ethereum/EIPs/pull/11534), Apr 16) is transferred to `tx.sender` at the top-level call boundary using ordinary CALL value-transfer semantics, then the frame returns with empty data. The earlier RLP-encoded call-list payload was removed by PR #11577 (Apr 29); multi-call sequences now compose at the frame-list level via batching, not inside a single frame's payload. Atomic semantics come from the [atomic batch flag (bit 2 of `flags`)](https://eips.ethereum.org/EIPS/eip-8141#mode-flags), valid only on DEFAULT and SENDER frames after PRs #11955 and #11987.
 
 **Native ETH transfer**: A simple ETH transfer is one SENDER frame with `target = destination`, `value = amount`, `data = empty`. The protocol transfers ETH at the top-level frame call boundary; the wallet does not construct any default-code payload. The frame declares independent execution and state budgets after PR #12062. A transfer that creates the destination account needs `120 * 1,530 = 183,600` state gas, and a non-sender value target adds the 6,000-gas EIP-2780 value charge.
 
@@ -70,8 +70,8 @@ Default code returns with empty data without performing any other action. PR #11
 | Authorization tx | Required `set_code` signing | None |
 | Delegate deployment | Required (deploy + audit) | None (protocol logic) |
 | Per-tx flexibility | Limited to delegate's features | Wallet composes per transaction |
-| Signature schemes | Whatever delegate implements | secp256k1 baked in for codeless EOAs; P256 is an outer signature scheme but not accepted by default code |
-| Gas sponsorship | Delegate must implement | Canonical paymaster, or EOA default VERIFY with sender at index `0` and payment-only sponsor at index `1` |
+| Signature schemes | Whatever delegate implements | secp256k1 baked in for codeless EOAs; other schemes (passkeys, leanSPHINCS) need account code checking proof-frame claims |
+| Gas sponsorship | Delegate must implement | Canonical paymaster, or a codeless EOA sponsor whose own secp256k1 proof frame backs a payment-only default VERIFY |
 | Reversal cost | Another `set_code` authorization | Nothing to reverse |
 
 The cost of EIP-7702 in production: (1) wallet must develop and audit a smart account, (2) wallet must run relayer infrastructure on every chain, (3) user must sign a delegation, (4) delegation is persistent so revocation requires another authorization. Default code eliminates all four for the common case. See [Developer Tooling → Bull Case](/developer-tooling#bull-case-native-aa-with-powerful-defaults).
@@ -88,7 +88,7 @@ Each composition is a distinct frame transaction. Nothing on the account changes
 
 ## EOA as Paymaster
 
-An EOA can act as an ETH-funded payer. The default VERIFY logic supports `APPROVE(scope)` for payment scope (`0x1`) and combined scope (`0x3`). A distinct sponsor signs a payment-only VERIFY frame through `tx.signatures[1]` with `signer = sponsor`; the sender can independently approve execution through index `0`. The sponsor's ETH balance escrows `max_cost`, including blob gas when present, and receives the explicit `payer_refund` after execution. PR #12007 clarifies that a codeless default-code sponsor is not a non-canonical paymaster: its pending exposure is bounded in aggregate by its balance, without the one-pending-paymaster cap.
+An EOA can act as an ETH-funded payer. The default VERIFY logic supports `APPROVE(scope)` for payment scope (`0x1`) and combined scope (`0x3`). A distinct sponsor proves its own secp256k1 claim in a proof frame and targets a payment-only VERIFY frame at its address; the sender independently proves and approves execution. The sponsor's ETH balance escrows `max_cost`, including blob gas when present, and receives the explicit `payer_refund` after execution. PR #12007 clarifies that a codeless default-code sponsor is not a non-canonical paymaster: its pending exposure is bounded in aggregate by its balance, without the one-pending-paymaster cap.
 
 This composes with the [restrictive mempool tier](/mempool-strategy#restrictive-mempool-what-ships-first) under per-payer reservation accounting. The separate `MAX_PENDING_TXS_USING_NON_CANONICAL_PAYMASTER = 1` rule applies when a `pay` frame targets non-canonical contract code. The canonical paymaster contract exists for high-throughput programmable sponsorship.
 
@@ -105,7 +105,7 @@ Default code covers the common case but not everything:
 - **Multisig authorization**: more than one signer
 - **Social recovery**: trusted parties rotating the signing key
 - **Session keys**: scoped, time-bounded keys with per-call rules
-- **Custom signature schemes** beyond default-code secp256k1 (including P256/passkeys in account code, despite P256 being protocol-validated in the outer signatures list)
+- **Custom signature schemes** beyond default-code secp256k1, including passkeys (a contract verifier calling `P256VERIFY`) and leanSPHINCS (the native `LEANSPHINCS_VERIFIER`), both checked with `HASCLAIM`
 - **State-dependent validation**: rules reading more than `tx.sender`'s storage
 - **Non-trivial paymaster logic**: rate limiting, allowlists, etc.
 
@@ -125,7 +125,7 @@ Default code is the floor, not the ceiling. Custom validation that exceeds the r
 
 ## Adopting Code In Place
 
-The Hegotá PQ path lets an EOA leave default code behind without changing its address. EIP-8298 `SETCODEFROM` (CFI Oct 8) sets the account's code hash to an existing contract's; under EIP-3607 the account can then no longer send legacy transactions, and EIP-8151 (CFI Oct 8) makes `ecRecover` stop honoring its key. The account keeps transacting through frame transactions its new code approves. Two open EIP-8141 PRs make this native to default code: #12506 adds a set-code selector so a codeless sender can run `SETCODEFROM` from a SENDER frame, and #12505 stops protocol-validated signatures from authorizing for signers that have adopted code. lightclient chose this route over a new set-delegation frame flag (#12421, closed Oct 14) and will hold #12506 until EIP-8298 is scheduled. Breakout #8 (Nov 17) named EIP-7702 plus #12506 plus EIP-8151 the K1 retirement path, though ACDE #249 flagged EIP-8151 as high-risk for Hegotá. Wallet-side adoption profiles are being drafted in a [pre-ERC thread](https://ethereum-magicians.org/t/pre-erc-adoption-profile-and-reference-kernel-for-eoas-adopting-code-via-setcodefrom/30020).
+Post-quantum security means an EOA must stop trusting its ECDSA key without changing its address. The path changed in December. In October the plan was EIP-8298 `SETCODEFROM` plus EIP-8151; at PQ-EL Breakout #1 (Dec 8) core devs switched to EIP-7851 `SETSELFDELEGATE` because of SETCODEFROM's "unknown unknowns", and PR #12853 built the switch into default code as the set-delegate operation above. EIP-8151 complements it by making `ecRecover` ignore keys of accounts with code, with a transient-storage "vouch" escape hatch (#12862) for existing contracts that hardcode signers. As of mid-December the de facto Hegotá execution-layer scope is EIP-8141, EIP-7851, and EIP-8151, although EIP-7851 is still formally declined and EIP-8151's inclusion is debated. Open directions include a set-key default account that validates any verifier (#12803, contested as an enshrined wallet), letting 7702-delegated accounts run default code (#12938), and `SETSELFDELEGATE` in initcode (#12947). The SETCODEFROM-based PRs (#12505, #12506) are being superseded.
 
 ---
 

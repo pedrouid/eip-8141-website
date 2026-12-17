@@ -6,7 +6,7 @@
 
 EIP-8141 separates **consensus validity** (programmable, broad) from **public propagation** (constrained, opinionated). The strategy uses two tiers:
 
-- **Restrictive mempool** ships first. Covers status-quo accounts, bounded custom validation, protocol-validated outer signatures, and gas sponsorship via canonical or low-volume non-canonical paymasters. This is the [specified public mempool policy](/current-spec#mempool-policy).
+- **Restrictive mempool** ships first. Covers status-quo accounts, bounded custom validation, proof frames with native verifiers, and gas sponsorship via canonical or low-volume non-canonical paymasters. This is the [specified public mempool policy](/current-spec#mempool-policy).
 - **Expansive mempool** develops in parallel, opt-in per node. Draft [ERC-8421](https://github.com/ethereum/ERCs/pull/2028) now specifies it as a stake-and-reputation alternative mempool in the [ERC-7562](https://eips.ethereum.org/EIPS/eip-7562) lineage. Handles privacy protocols, ERC-20 paymasters, and complex validation. FOCIL nodes default to the restrictive set.
 
 For state, the proposal extends the [VOPS](/vops-compatibility#state-growth-at-scale) baseline to **nonce, balance, code, and the first 4 storage slots per account**. Extra reads pay for a **merkle branch** (4-8 kB today, 1-2 kB after binary tree migration) per item. See the [AA-VOPS thread](https://ethresear.ch/t/a-pragmatic-path-towards-validity-only-partial-statelessness-vops/22236).
@@ -23,7 +23,7 @@ A frame transaction that misses the mempool rules is still **consensus-valid on-
 
 | Tier | What it carries | Validation cost | Status |
 |---|---|---|---|
-| **Restrictive** | Status-quo accounts, protocol-validated outer signatures, canonical paymaster, non-canonical (1 pending tx) | Bounded: 4 prefix shapes, 100k execution gas, 500k state gas, banned environmental opcodes, sender-only reads | **Specified in EIP-8141** |
+| **Restrictive** | Status-quo accounts, native-verifier proof frames, canonical paymaster, non-canonical (1 pending tx) | Bounded: 4 prefix shapes, 100k execution gas, 500k state gas, banned environmental opcodes, sender-only reads | **Specified in EIP-8141** |
 | **Expansive** | Privacy protocols, ERC-20 paymasters, multi-paymaster, arbitrary VERIFY policies | Higher: staking/reputation, per-entity budgets, full simulation | **Draft ERC-8421**, opt-in per node |
 
 ---
@@ -45,7 +45,7 @@ Nodes may directly evaluate a prefix when every frame uses default code, the exp
 
 **Producer re-execution bound** (PR #12213, merged Sep 29): a transaction pays nothing until a frame approves payment, so block producers SHOULD bound unpaid re-execution of a prefix that never approves and MAY evict it after repeated failed build attempts. This is local policy, not consensus.
 
-What this enables: default-code secp256k1 EOAs, smart accounts with bounded validation, protocol-validated outer signatures, 100-gas `ARBITRARY` witnesses, a single EIP-8397 `AUTHENTICATOR` entry (two exceed the cap), ETH-funded canonical sponsorship, and non-canonical sponsors within the one-pending-tx cap.
+**Proof frames** (PR #12714, Dec 5) may precede any recognized prefix; their budgets count toward `MAX_VERIFY_GAS`, and native secp256k1 and leanSPHINCS claims are checked statelessly before any state read. What this enables: default-code secp256k1 EOAs, leanSPHINCS accounts, bounded custom validation, ETH-funded canonical sponsorship, and non-canonical sponsors within the one-pending-tx cap. lightclient has proposed dropping sponsored transactions from the first milestone's mempool (ACDT #106).
 
 ### ERC-20 gas repayment {#erc20-paymaster-patterns}
 
@@ -144,7 +144,7 @@ Nodes that cannot validate frame transactions cannot propagate them or enforce F
 
 ### Verification Budget
 
-Research argues 100k is too low for privacy: mmjahanara [measured](https://ethresear.ch/t/eip-8141-and-minimum-required-validation-budget-for-privacy-applications/25889) 211,828-351,828 gas for pool spends, and Nethermind's [privacy pool on frames](https://ethresear.ch/t/a-privacy-pool-on-frame-transactions-what-works-and-the-case-that-does-not-yet/26223) needs 679,322 gas per withdrawal. Nethermind's [DoS benchmark](https://ethresear.ch/t/how-large-can-eip-8141s-validation-budget-be-a-mempool-dos-benchmark/26224) found 300k viable, and open PR #12644 would raise the cap to that, with Besu's support and nerolation's conditional agreement; nerolation's #12617 would stop counting calldata so PQ signature size alone cannot exceed it. Toni prefers keeping 100k because validation also sits on the builder and FOCIL path. Devnets run 500k. PR #12301 (a floor rather than a cap) stalled over the need for a peer-capability signal.
+Research argues 100k is too low: privacy spends measured [211,828-351,828](https://ethresear.ch/t/eip-8141-and-minimum-required-validation-budget-for-privacy-applications/25889) and [679,322](https://ethresear.ch/t/a-privacy-pool-on-frame-transactions-what-works-and-the-case-that-does-not-yet/26223) gas, and on hegota-devnet-0 SLH-DSA and stateful hash-based contract verifiers did not fit, while seven clients rejected a 300k-prefix transaction. Nethermind's [DoS benchmark](https://ethresear.ch/t/how-large-can-eip-8141s-validation-budget-be-a-mempool-dos-benchmark/26224) found 300k viable, and PR #12644 would raise the cap, but lightclient is holding it while Hegotá is downscoped. #12617 would stop counting calldata against it.
 
 ### Per-Sender Concurrency
 
@@ -164,7 +164,7 @@ Code adoption creates new dependencies. EIP-8298 `SETCODEFROM` received 8141 mem
 
 ### FOCIL Validity Profiles
 
-EIP-8369 merged Sep 1 and is PFI for Hegotá. Profile 1 checks ordinary validity at end of payload; Profile 2 replays a bounded validation prefix at a builder-claimed position with its own storage rules, and claimed-index transport remains an activation prerequisite. Marchhill's open #12394 and #12396 would move binding Profile 2 budgets, omission claims, and replay into EIP-7805. EIP-8361 (PR #12075) separately proposes mempool-layer STARK proofs of validation-prefix validity.
+EIP-8369 (merged Sep 1) defines an end-of-payload profile and a bounded-replay profile at a builder-claimed position. FOCIL was declined for Hegotá on Dec 11, so the profiles, and Marchhill's Profile 2 PRs (closed), are parked until inclusion lists return. EIP-8361 (PR #12075) separately proposes STARK proofs of validation-prefix validity.
 
 ### Encrypted Mempool Compatibility
 

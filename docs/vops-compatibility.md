@@ -29,10 +29,10 @@ Three terms do most of the heavy lifting here. Plain-English versions first, lin
 | Validation state requirements | Bounded: [restrictive tier](/mempool-strategy#restrictive-mempool-what-ships-first) caps at 100k execution gas and 500k declared state gas, with sender-only storage reads |
 | Bytecode availability | Proposed: [VOPS+4 extension](/mempool-strategy#the-state-side-vops-4-slots) includes code |
 | State growth at AA scale | Proposed: ~72 GB under VOPS+4; extra-VOPS reads pay [merkle branch cost](/mempool-strategy#the-merkle-branch-escape-hatch) |
-| Frames + FOCIL + VOPS trilemma | Proposed: [two-tier mempool + VOPS+4 + witness escape hatch](/mempool-strategy#resolving-the-trilemma); EIP-8369 (merged Sep 1, PFI for Hegotá) defines explicit FOCIL profiles |
+| Frames + FOCIL + VOPS trilemma | Proposed: [two-tier mempool + VOPS+4 + witness escape hatch](/mempool-strategy#resolving-the-trilemma); EIP-8369 (merged Sep 1) defines explicit FOCIL profiles, but FOCIL was declined for Hegotá on Dec 11, so the FOCIL leg is deferred |
 | Witness-based FOCIL | Proposed: 4-8 kB today, 1-2 kB after binary tree migration |
 | Privacy pool state reads | Partial: EIP-8272 lets a canonical verify frame check declared recent roots, but nullifier slots remain hash-keyed in external pool storage outside VOPS+4. Routed via [canonical-pool exemption + validation-index FOCIL](/mempool-strategy#privacy-pools-three-gates) |
-| Implementation complexity | Open: frames devnets run on four execution clients, while Hegotá scope is being narrowed to frames plus a few companions and FOCIL's inclusion is contested |
+| Implementation complexity | Reduced by scope: Hegotá is now a minimal post-quantum fork (frames, EIP-7851, EIP-8151), and hegota-devnet-0 runs on seven execution clients |
 
 ---
 
@@ -56,7 +56,7 @@ derekchiang proposed (ethresear.ch [post #12](https://ethresear.ch/t/frame-trans
 
 A recurring observation from the [ethresear.ch thread](https://ethresear.ch/t/frame-transactions-through-a-statelessness-lens/24538): current designs cannot simultaneously deliver Frames/Native AA, Public Mempool/FOCIL, and Statelessness/VOPS. You can have at most two.
 
-The EIP-8141 co-authors argue all three are achievable per-transaction-class. The restrictive mempool constrains validation to bounded state access. VOPS extends to nonce, balance, code, and 4 slots. Extra-VOPS use cases include merkle branches. Complex policies move to the [expansive tier](/mempool-strategy#expansive-mempool-what-develops-in-parallel). EIP-8369 (PR #12110, merged Sep 1, PFI for Hegotá) adds two FOCIL profiles: ordinary end-of-payload validity and bounded replay at a builder-claimed index. Mempool admission and FOCIL eligibility apply different storage rules, and the claimed-index transport is an activation prerequisite; open PRs #12394 and #12396 would move binding Profile 2 budgets and replay into EIP-7805. The full resolution framework is in [Mempool Strategy](/mempool-strategy#resolving-the-trilemma).
+The EIP-8141 co-authors argue all three are achievable per-transaction-class. The restrictive mempool constrains validation to bounded state access. VOPS extends to nonce, balance, code, and 4 slots. Extra-VOPS use cases include merkle branches. Complex policies move to the [expansive tier](/mempool-strategy#expansive-mempool-what-develops-in-parallel). EIP-8369 (PR #12110, merged Sep 1) adds two FOCIL profiles, now parked because FOCIL was declined for Hegotá on Dec 11: ordinary end-of-payload validity and bounded replay at a builder-claimed index. Mempool admission and FOCIL eligibility apply different storage rules, and the claimed-index transport is an activation prerequisite; open PRs #12394 and #12396 would move binding Profile 2 budgets and replay into EIP-7805. The full resolution framework is in [Mempool Strategy](/mempool-strategy#resolving-the-trilemma).
 
 ## Witness Costs for Extra-VOPS Reads
 
@@ -70,7 +70,7 @@ The infrastructure already exists in clients (witness machinery is needed for sy
 
 Frame transactions touch consensus, mempool policy, p2p propagation, client state management, and wallet infrastructure simultaneously. The interactions between VOPS, FOCIL, witness proofs, and the two-tier mempool architecture create a combinatorial testing surface that compounds with each open question.
 
-Since SFI (Aug 27), implementation has moved from argument to devnets: a frames devnet launched Sep 23, `bogota-devnet-1` runs EIP-8141 with EIP-8250, EIP-8272, and EIP-7906, and `bogota-devnet-2` (launched Oct 29) adds the single fee budget, EIP-8298, and EIP-8151, with Besu joining on Nov 17. A combined frames-and-FOCIL devnet waits on a decision about whether FOCIL stays in Hegotá. At ACDE #249 (Nov 19) client teams converged on a narrow fork, roughly frames plus EIP-8250, EIP-8272, and EIP-7906, with the frames spec targeted for completion by mid-December; a draft EIP-8497 proposes omission witnesses so inclusion lists can enforce frame transactions. With fourteen scheduled or considered EIPs, Hegotá was described on ACDE #247 as already the most complex fork on record. A September state-roadmap analysis argued frames need a bounded state footprint and that EIP-8250 and EIP-8272 storage can later become partitioned-tree zones.
+Since SFI (Aug 27), implementation has moved from argument to devnets. The bogota devnets carried frames with EIP-8250, EIP-8272, EIP-7906, the single fee budget, EIP-8298, and EIP-8151 through November. In December a post-quantum rescope cut the fork to a minimal core: FOCIL was declined, the companions were pulled from devnets while remaining considered, and `hegota-devnet-0` (Dec 14) runs frames with proof frames, EIP-7851, and EIP-8151 on seven execution clients. That removes most of the FOCIL and VOPS interaction surface from the first release, at the cost of deferring the inclusion-list guarantees the trilemma framing assumed. Open encoding questions (SSZ tree hashing, the signing-hash function) remain, and the frames spec is now expected to be final in January.
 
 ---
 

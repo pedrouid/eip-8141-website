@@ -2,7 +2,7 @@
 
 Comprehensive analysis of [EIP-8141](https://eips.ethereum.org/EIPS/eip-8141) (Frame Transaction) - tracking its origin, evolution through community feedback, competing proposals, and open concerns.
 
-Last updated: November 23, 2026. Tracks the single `max_fee` budget (#12414), the signature-length commitment (#12502), the reverted legacy-share change, the `MAX_VERIFY_GAS` and leanSPHINCS debates, Breakout #8's lean toward a PROOF frame replacing the signatures list, ACDE #249's narrowed Hegotá scope, the EIP-8130 + EIP-8430 transaction-type merge, new frame-aware EIPs (EIP-8455, EIP-8504, EIP-8512), ERC-8339, and discussion through post #187.
+Last updated: December 17, 2026. Tracks the PROOF-frame redesign that replaced the signatures list (#12714) with `HASCLAIM`, native secp256k1 and leanSPHINCS verifiers, and contract verifiers; the reserved `nonce_keys` field (#12852); the default-code set-delegate migration via EIP-7851 (#12853); the frame-wide calldata floor (#12559); the 40-byte signing hash (#12931); Hegotá's post-quantum rescope with FOCIL declined; hegota-devnet-0; and discussion through post #214. ACDE #251 (Dec 17) is set to ratify the final Hegotá scope.
 
 ## Documents
 
@@ -11,7 +11,7 @@ Last updated: November 23, 2026. Tracks the single `max_fee` budget (#12414), th
 | Document | Description |
 |---|---|
 | [Current Spec Overview](./docs/current-spec.md) | What EIP-8141 can do today - execution model, mempool model, transaction structure, opcodes, examples |
-| [Feedback Evolution](./docs/feedback-evolution.md) | How community feedback shaped the spec across 30 phases |
+| [Feedback Evolution](./docs/feedback-evolution.md) | How community feedback shaped the spec across 31 phases |
 | [Original Spec](./docs/original-spec.md) | The Jan 29 submission - original design and what it lacked |
 | [Merged Changes](./docs/merged-changes.md) | Every PR (merged, rejected, open) in chronological order with rationale |
 | [Original vs Latest](./docs/original-vs-latest.md) | Side-by-side comparison of structural changes and philosophical shifts |

@@ -143,54 +143,70 @@
 | Oct 25 | [#12583](https://github.com/ethereum/EIPs/pull/12583) | LukaszRozmej | Charge the EIP-8037 legacy share as extra execution gas (reverted by #12587) |
 | Oct 25 | [#12587](https://github.com/ethereum/EIPs/pull/12587) | svlachakis | Revert #12583 pending broader author agreement |
 | Nov 1 | [#12603](https://github.com/ethereum/EIPs/pull/12603) | raxhvl | Bound `tx.nonce` below `2**64 - 1` (EIP-2681) |
-| Nov 13 | [#12666](https://github.com/ethereum/EIPs/pull/12666) | VanshSahay | Use the `PK.seed || PK.root` leanSPHINCS key layout in EIP-8288 |
+| Nov 13 | [#12666](https://github.com/ethereum/EIPs/pull/12666) | VanshSahay | Use the `PK.seed \|\| PK.root` leanSPHINCS key layout in EIP-8288 |
 | Nov 16 | [#12653](https://github.com/ethereum/EIPs/pull/12653) | Mannan-Goyal | Add EIP-8151 public-mempool rules for recovered signers |
 | Nov 23 | [#12577](https://github.com/ethereum/EIPs/pull/12577) | ja7ad | Add EIP-8455 `RESERVOIR` opcode, reading a frame's `state_gas_left` |
 | Nov 23 | [#12586](https://github.com/ethereum/EIPs/pull/12586) | svlachakis | Add EIP-8456 `CALLSTATUS` instruction |
 | Nov 23 | [#12551](https://github.com/ethereum/EIPs/pull/12551) | nerolation, Thomas Coratger, vbuterin | Add EIP-8512 eth/74 dependency proof exchange for EIP-8288 |
+| Nov 23 | [#12423](https://github.com/ethereum/EIPs/pull/12423) | Marchhill | Add EIP-8437 eth/75 proof-wrapper propagation for EIP-8288 |
+| Nov 24 | [#12549](https://github.com/ethereum/EIPs/pull/12549) | nerolation | Move the EIP-8288 aggregate proof into the execution payload |
+| Dec 4 | [#12810](https://github.com/ethereum/EIPs/pull/12810) | colinlyguo | Defer EIP-7851 `SETSELFDELEGATE` writes, halt on non-delegated accounts, add mempool rules |
+| Dec 5 | [#12714](https://github.com/ethereum/EIPs/pull/12714) | lightclient | Replace the signatures list with `PROOF` frames, add `HASCLAIM` and protocol verifiers (titled as an EIP-7906 update) |
+| Dec 7 | [#12848](https://github.com/ethereum/EIPs/pull/12848) | soispoke | Remove `PROOF_COMMIT_FLAG`; proof bytes are never signed |
+| Dec 7 | [#12852](https://github.com/ethereum/EIPs/pull/12852) | soispoke | Reserve an empty `nonce_keys` field in the payload |
+| Dec 8 | [#12871](https://github.com/ethereum/EIPs/pull/12871) | colinlyguo | Assign EIP-7851 `SETSELFDELEGATE` opcode `0xA7` |
+| Dec 9 | [#12826](https://github.com/ethereum/EIPs/pull/12826) | tcoratger | Specify leanSPHINCS by its leanVM crate |
+| Dec 9 | [#12867](https://github.com/ethereum/EIPs/pull/12867) | soispoke | Verifier-defined claims (reverted by #12881) |
+| Dec 9 | [#12881](https://github.com/ethereum/EIPs/pull/12881) | soispoke | Revert #12867 pending review |
+| Dec 9 | [#12862](https://github.com/ethereum/EIPs/pull/12862) | nerolation | Add a transient-storage vouch escape hatch to EIP-8151 |
+| Dec 10 | [#12853](https://github.com/ethereum/EIPs/pull/12853) | nerolation | Add the set-delegate operation to default code and require EIP-7851 |
+| Dec 10 | [#12559](https://github.com/ethereum/EIPs/pull/12559) | nerolation | Price every encoded frame byte at the 64-gas floor |
+| Dec 11 | [#12908](https://github.com/ethereum/EIPs/pull/12908) | benjaminion | Decline FOCIL for Hegotá and schedule EIP-8483 (governance) |
+| Dec 11 | [#12912](https://github.com/ethereum/EIPs/pull/12912) | nerolation | Follow the ethereum/lean-sphincs parameters and remove the P-256 verifier |
+| Dec 15 | [#12854](https://github.com/ethereum/EIPs/pull/12854) | jochem-brouwer | Lower EIP-8151's `ecRecover` base cost to 2,800 |
+| Dec 17 | [#12931](https://github.com/ethereum/EIPs/pull/12931) | soispoke | Extend the signing hash to 40 bytes and make claims variable-length |
 
 ### Open
 
 | Date | PR | Author | Description |
 |---|---|---|---|
 | Jul 30 | [#12039](https://github.com/ethereum/EIPs/pull/12039) | soispoke | Define EIP-8250 keyed-nonce mempool concurrency |
-| Jul 30 | [#12041](https://github.com/ethereum/EIPs/pull/12041) | Marchhill | Specify assembled canonical-paymaster reference bytecode |
-| Jul 31 | [#12047](https://github.com/ethereum/EIPs/pull/12047) | shemnon | Add EIP-7819 trailing delegation data with an EIP-8141 ML-DSA example |
+| Jul 30 | [#12041](https://github.com/ethereum/EIPs/pull/12041) | Marchhill | Specify assembled canonical-paymaster reference bytecode (stale after runtime templates) |
 | Aug 3 | [#12075](https://github.com/ethereum/EIPs/pull/12075) | Marchhill | Add EIP-8361 Transaction Validity Proofs |
-| Aug 3 | [#12077](https://github.com/ethereum/EIPs/pull/12077) | Marchhill | Move EIP-7793 to Draft with `TXINDEX` and an EIP-8141 guard frame |
-| Aug 27 | [#12252](https://github.com/ethereum/EIPs/pull/12252) | nerolation | Add `valid_after` to the expiry verifier frame |
-| Sep 5 | [#12301](https://github.com/ethereum/EIPs/pull/12301) | AnkushinDaniil | Define `MAX_VERIFY_GAS` as a shared mempool floor |
-| Sep 7 | [#12304](https://github.com/ethereum/EIPs/pull/12304) | chiranjeev13 | Add an EIP-7906 `ASSERT_EXEMPT` flag for sponsor repayment |
-| Sep 10 | [#12310](https://github.com/ethereum/EIPs/pull/12310) | soispoke | Clarify EIP-8272 public-mempool scope |
-| Sep 11 | [#12321](https://github.com/ethereum/EIPs/pull/12321) | sm-stack | Define early rejection and payer revalidation rules |
-| Sep 12 | [#12324](https://github.com/ethereum/EIPs/pull/12324) | ilitteri | Say where an EIP-8288 DEP_VERIFY frame may sit |
-| Sep 29 | [#12394](https://github.com/ethereum/EIPs/pull/12394) | Marchhill | Move FOCIL Profile 2 omission claims and per-list VERIFY budget into EIP-7805 |
-| Sep 29 | [#12396](https://github.com/ethereum/EIPs/pull/12396) | Marchhill | Make EIP-8369 Profile 2 budgets and replay deterministic |
-| Oct 5 | [#12423](https://github.com/ethereum/EIPs/pull/12423) | Marchhill, AnkushinDaniil, manusw7 | Add EIP-8437 proof-wrapper propagation for EIP-8288 |
-| Oct 10 | [#12475](https://github.com/ethereum/EIPs/pull/12475) | Marchhill | Define EIP-8288 proof-carrying inclusion lists |
-| Oct 12 | [#12494](https://github.com/ethereum/EIPs/pull/12494) | Marchhill | Clarify transient storage and deploy targets in trace rules |
-| Oct 14 | [#12503](https://github.com/ethereum/EIPs/pull/12503) | fselmo | Count EIP-8131 content by encoded size, covering frames |
-| Oct 14 | [#12505](https://github.com/ethereum/EIPs/pull/12505) | Marchhill | Check signer key authority for protocol signatures |
-| Oct 14 | [#12506](https://github.com/ethereum/EIPs/pull/12506) | AnkushinDaniil | Set code from default code in SENDER mode via `SETCODEFROM` |
-| Oct 17 | [#12537](https://github.com/ethereum/EIPs/pull/12537) | soispoke | Explain gas refunds and block limits |
-| Oct 17 | [#12538](https://github.com/ethereum/EIPs/pull/12538) | AnkushinDaniil | Select EIP-8266 expiring-nonce mode under EIP-8250 |
-| Oct 19 | [#12549](https://github.com/ethereum/EIPs/pull/12549) | nerolation | Carry the EIP-8288 proof in the execution payload with hashes in the header |
-| Oct 21 | [#12559](https://github.com/ethereum/EIPs/pull/12559) | nerolation | Price frame and signature entries at the floor |
-| Oct 26 | [#12590](https://github.com/ethereum/EIPs/pull/12590) | Marchhill | Validate EIP-8288 recursive inputs and mempool wrappers |
-| Oct 30 | [#12596](https://github.com/ethereum/EIPs/pull/12596) | yperbasis | Ban `EXTCODEHASH` of precompiles during validation |
-| Nov 1 | [#12604](https://github.com/ethereum/EIPs/pull/12604) | frisitano | Add EIP-8479 Post-Quantum PeerDAS, carrying blob transactions as frame transactions |
-| Nov 4 | [#12616](https://github.com/ethereum/EIPs/pull/12616) | lightclient | Add a native leanSPHINCS signature scheme |
-| Nov 4 | [#12617](https://github.com/ethereum/EIPs/pull/12617) | nerolation | Exclude calldata cost from `MAX_VERIFY_GAS` |
-| Nov 10 | [#12642](https://github.com/ethereum/EIPs/pull/12642) | AnkushinDaniil | Note that the blob fee can lower `GASPRICE` |
-| Nov 10 | [#12644](https://github.com/ethereum/EIPs/pull/12644) | AnkushinDaniil | Raise `MAX_VERIFY_GAS` to 300,000 |
-| Nov 12 | [#12656](https://github.com/ethereum/EIPs/pull/12656) | AnkushinDaniil | Note when a SENDER frame makes a transaction invalid before execution |
-| Nov 12 | [#12657](https://github.com/ethereum/EIPs/pull/12657) | AnkushinDaniil | Use the EIP-8141 leanSPHINCS scheme id in EIP-8288 dependency triples |
-| Nov 12 | [#12659](https://github.com/ethereum/EIPs/pull/12659) | AnkushinDaniil | Let single-use EIP-8250 keyed transactions pass static and mempool checks |
-| Nov 13 | [#12663](https://github.com/ethereum/EIPs/pull/12663) | AnkushinDaniil | Add EIP-8497 FOCIL omission witnesses for frame transactions |
-| Nov 13 | [#12664](https://github.com/ethereum/EIPs/pull/12664) | Marchhill | Add Batched Generic Proof Dependencies for EIP-8288 |
-| Nov 16 | [#12668](https://github.com/ethereum/EIPs/pull/12668) | nerolation | Clarify SPHINCS signatures as `ARBITRARY` entries |
-| Nov 16 | [#12670](https://github.com/ethereum/EIPs/pull/12670) | Mannan-Goyal | Add the `ecrecover` signer dependency to mempool rules |
-| Nov 17 | [#12672](https://github.com/ethereum/EIPs/pull/12672) | ilitteri | Add EIP-8504 Dependency frames for leanSPHINCS signatures |
+| Sep 7 | [#12304](https://github.com/ethereum/EIPs/pull/12304) | chiranjeev13 | Add an EIP-7906 `ASSERT_EXEMPT` flag |
+| Oct 14 | [#12505](https://github.com/ethereum/EIPs/pull/12505) | Marchhill | Check signer key authority |
+| Oct 14 | [#12506](https://github.com/ethereum/EIPs/pull/12506) | AnkushinDaniil | Set code via `SETCODEFROM` from default code (superseded by set-delegate) |
+| Nov 4 | [#12617](https://github.com/ethereum/EIPs/pull/12617) | nerolation | Exclude data cost from `MAX_VERIFY_GAS` |
+| Nov 10 | [#12644](https://github.com/ethereum/EIPs/pull/12644) | AnkushinDaniil | Raise `MAX_VERIFY_GAS` to 300,000 (held) |
+| Nov 17 | [#12672](https://github.com/ethereum/EIPs/pull/12672) | ilitteri | Add EIP-8504 Proof frames for leanSPHINCS signatures |
+| Nov 30 | [#12775](https://github.com/ethereum/EIPs/pull/12775) | Mannan-Goyal | Tighten static `chain_id` and fee-product bounds |
+| Nov 30 | [#12776](https://github.com/ethereum/EIPs/pull/12776) | Mannan-Goyal | Treat exceptional halts like reverts in rollback wording |
+| Dec 1 | [#12787](https://github.com/ethereum/EIPs/pull/12787) | Marchhill | Aggregate leanSPHINCS proof frames in EIP-8288 |
+| Dec 3 | [#12803](https://github.com/ethereum/EIPs/pull/12803) | nerolation | Set a key for the default code |
+| Dec 5 | [#12822](https://github.com/ethereum/EIPs/pull/12822) | tcoratger | Place the EIP-8272 recent-root verifier after the proof frames |
+| Dec 5 | [#12827](https://github.com/ethereum/EIPs/pull/12827) | tcoratger | Halt `APPROVE` in a static context outside VERIFY frames |
+| Dec 7 | [#12845](https://github.com/ethereum/EIPs/pull/12845) | etan-status | Use SSZ with tree hashes |
+| Dec 7 | [#12851](https://github.com/ethereum/EIPs/pull/12851) | soispoke | Reject an ECDSA message that is zero mod the curve order |
+| Dec 7 | [#12855](https://github.com/ethereum/EIPs/pull/12855) | soispoke | Build EIP-8250 on EIP-8141's `nonce_keys` field |
+| Dec 8 | [#12863](https://github.com/ethereum/EIPs/pull/12863) | soispoke | Cap fee fields at `2**128` |
+| Dec 8 | [#12864](https://github.com/ethereum/EIPs/pull/12864) | soispoke | Check nonce overflow in `APPROVE` |
+| Dec 8 | [#12869](https://github.com/ethereum/EIPs/pull/12869) | MuncleUscles | Move EIP-8209 `COMMIT`/`REVEAL` to modes 6 and 7 |
+| Dec 9 | [#12882](https://github.com/ethereum/EIPs/pull/12882) | soispoke | Transaction hash without proofs |
+| Dec 10 | [#12892](https://github.com/ethereum/EIPs/pull/12892) | milonite | Add EIP-8555 State Gas Refill on SELFDESTRUCT |
+| Dec 10 | [#12898](https://github.com/ethereum/EIPs/pull/12898) | chfast | Fix transaction replay by applying EIP-6780 per frame |
+| Dec 10 | [#12902](https://github.com/ethereum/EIPs/pull/12902) | Marchhill | Add an ML-DSA-44 protocol verifier |
+| Dec 11 | [#12905](https://github.com/ethereum/EIPs/pull/12905) | nerolation | Drop the EIP-8298 `SETCODEFROM` conditionals |
+| Dec 11 | [#12907](https://github.com/ethereum/EIPs/pull/12907) | chfast | Approve only in VERIFY frames |
+| Dec 12 | [#12919](https://github.com/ethereum/EIPs/pull/12919) | nerolation | Price the default transaction like other types (cheaper proof-byte floor) |
+| Dec 15 | [#12932](https://github.com/ethereum/EIPs/pull/12932) | soispoke | Verify 40-byte leanSPHINCS messages without padding |
+| Dec 16 | [#12938](https://github.com/ethereum/EIPs/pull/12938) | babelkushal | Add a default-code flag and plain set-delegate |
+| Dec 16 | [#12945](https://github.com/ethereum/EIPs/pull/12945) | lightclient | Add SLH-DSA protocol verifiers for proof frames |
+| Dec 16 | [#12946](https://github.com/ethereum/EIPs/pull/12946) | spencer-tb | Ban SELFDESTRUCT in frame transactions |
+| Dec 16 | [#12947](https://github.com/ethereum/EIPs/pull/12947) | AnkushinDaniil | Allow EIP-7851 `SETSELFDELEGATE` in initcode |
+| Dec 16 | [#12949](https://github.com/ethereum/EIPs/pull/12949) | marioevz | Use a `VOUCH` precompile in EIP-8151 instead of transient storage |
+| Dec 17 | [#12952](https://github.com/ethereum/EIPs/pull/12952) | cskiraly | Add EIP: Relay Frame Validity Conditions |
+| Dec 17 | [#12953](https://github.com/ethereum/EIPs/pull/12953) | cskiraly | Add EIP: State Conditions for Frame Transactions |
+| Dec 17 | [#12954](https://github.com/ethereum/EIPs/pull/12954) | spencer-tb | Take the signing hash with SHAKE256 |
 
 ### Related
 
@@ -210,7 +226,6 @@
 | Aug 14 | [#12173](https://github.com/ethereum/EIPs/pull/12173) | chunter-cb | Right-align EIP-8130 address-derived actor IDs |
 | Aug 19 | [#12204](https://github.com/ethereum/EIPs/pull/12204) | chunter-cb | Add EIP-8130 L1/L2 adoption profiles, bounded authentication gas, and timestamp normalization |
 | Aug 27 | [#12248](https://github.com/ethereum/EIPs/pull/12248) | pedrouid | Propose splitting EIP-8130 into three EIPs (closed Sep 3; editors asked for one EIP per PR) |
-| Aug 29 | [#1979](https://github.com/ethereum/ERCs/pull/1979) | AnkushinDaniil | Add ERC-8403 Account Authority Lifecycle (open; normative EIP-8141 binding) |
 | Sep 3 | [#12295](https://github.com/ethereum/EIPs/pull/12295) | chunter-cb | Rename EIP-8130 to Keystore Accounts |
 | Sep 13 | [#2008](https://github.com/ethereum/ERCs/pull/2008) | chiranjeev13 | Update ERC-8286 with `validateFrame(bytes)` and declared execution routes |
 | Sep 14 | [#12333](https://github.com/ethereum/EIPs/pull/12333) | chunter-cb | Align EIP-8130 scope bits, POLICY/OPERATOR semantics, and `importAccount` |
@@ -225,6 +240,11 @@
 | Oct 24 | [#12383](https://github.com/ethereum/EIPs/pull/12383) | colinlyguo | Add EIP-8425 Quantum Freeze and Account Recovery |
 | Oct 26 | [#12584](https://github.com/ethereum/EIPs/pull/12584) | LukaszRozmej | Round EIP-8053 execution gas once per frame for frame transactions |
 | Nov 3 | [#1882](https://github.com/ethereum/ERCs/pull/1882) | muhammadaus | Rewrite ERC-8339 Receiver-Attested Transfers to require EIP-8141 guard frames (open) |
+| Nov 25 | [#1979](https://github.com/ethereum/ERCs/pull/1979) | AnkushinDaniil | Merge ERC-8403 Account Authority Lifecycle (requires EIP-8141) |
+| Nov 27 | [#12600](https://github.com/ethereum/EIPs/pull/12600) | nicolashw | Add EIP-8476 Permanent EOA Delegation Opt-Out |
+| Dec 5 | [#2313](https://github.com/ethereum/ERCs/pull/2313) | z0r0z | Add ERC-8543 PQ Recovery Registry (open; references EIP-8141) |
+| Dec 11 | [#12903](https://github.com/ethereum/EIPs/pull/12903) | colinlyguo | Retitle EIP-8425 secp256k1 Retirement and Account Recovery and move it to EIP-7851 |
+| Dec 13 | [#2375](https://github.com/ethereum/ERCs/pull/2375) | AnkushinDaniil | Adapt ERC-8403 to EIP-8141 proof frames and `HASCLAIM` (open) |
 
 ### Closed (not merged)
 
@@ -287,16 +307,24 @@
 | Nov 12 | [#12655](https://github.com/ethereum/EIPs/pull/12655) | Marchhill | EIP-8437 raw-witness admission | Closed without comment; batched proofs moved to #12664 |
 | Nov 17 | [#12479](https://github.com/ethereum/EIPs/pull/12479) | AnkushinDaniil | Move the EIP-8288 proof to the block body | Closed in favor of payload placement in #12549 |
 | Nov 21 | [#12588](https://github.com/ethereum/EIPs/pull/12588) | LukaszRozmej | Restore the EIP-8037 legacy share in frames | Closed after ACDE #249 kept Glamsterdam's gas spec |
+| Nov 25 | [#12475](https://github.com/ethereum/EIPs/pull/12475) | Marchhill | EIP-8288 proof-carrying inclusion lists | Closed after FOCIL lost support |
+| Nov 25 | [#12047](https://github.com/ethereum/EIPs/pull/12047) | shemnon | EIP-7819 trailing delegation data | Closed; EIP-7819 declined for Hegotá |
+| Dec 1 | [#12396](https://github.com/ethereum/EIPs/pull/12396) | Marchhill | Deterministic EIP-8369 Profile 2 budgets | Closed as FOCIL was dropped |
+| Dec 7 | [#12846](https://github.com/ethereum/EIPs/pull/12846) | gurukamath | EIP-8250 nonce envelope with keys disabled | Superseded by #12852 |
+| Dec 9 | [#12858](https://github.com/ethereum/EIPs/pull/12858) | jochem-brouwer | Ban DELEGATECALL to `SETSELFDELEGATE` | Dropped by agreement on the PQ EL call |
+| Dec 10 | [#12394](https://github.com/ethereum/EIPs/pull/12394) | Marchhill | FOCIL frame inclusion and omission claims | "FOCIL was declined for inclusion" |
+| Dec 15 | [#12670](https://github.com/ethereum/EIPs/pull/12670) | Mannan-Goyal | `ecrecover` signer dependency in mempool rules | Obsolete: the paymaster checks a claim instead of calling `ecrecover` |
+| Dec 16 | [#12657](https://github.com/ethereum/EIPs/pull/12657) | AnkushinDaniil | EIP-8288 use of an 8141 leanSPHINCS scheme id | Moot after the signatures list was removed |
 
 ## Key Contributors
 
 | Person | Handle | Role |
 |---|---|---|
 | Vitalik Buterin | @vbuterin | Co-author of EIP-8141; co-author of EIP-8250 Keyed Nonces (PR #11598) and EIP-8272 Recent Roots (PR #11726); primary author with Thomas Coratger of EIP-8288, merged Sep 9 and renamed In-mempool signature and proof aggregation; argued for SFI at ACDE #244 |
-| lightclient (Matt) | @lightclient | Co-author and primary spec maintainer; added per-frame `value` (#11534), repaired custom-verifier signature bytes (#11837), completed two-dimensional frame gas (#12062), split `SIGDATACOPY` (#12187), deployed the expiry verifier as a standard contract (#12387), introduced the extensible mode set (#12453), and opened the signature-length (#12502) and `max_fee` (#12414) PRs; co-author of EIP-7906; landed the single `max_fee` budget (#12414) and the signature-length commitment (#12502), and drafted a native leanSPHINCS scheme (#12616) |
+| lightclient (Matt) | @lightclient | Co-author and primary spec maintainer; added per-frame `value` (#11534), repaired custom-verifier signature bytes (#11837), completed two-dimensional frame gas (#12062), split `SIGDATACOPY` (#12187), deployed the expiry verifier as a standard contract (#12387), introduced the extensible mode set (#12453), and opened the signature-length (#12502) and `max_fee` (#12414) PRs; co-author of EIP-7906; landed the single `max_fee` budget (#12414) and the signature-length commitment (#12502), and drafted a native leanSPHINCS scheme (#12616); authored the PROOF-frame redesign that replaced the signatures list (#12714) and the SLH-DSA verifier draft (#12945) |
 | Felix Lange | @fjl | Co-author, original PR submitter, opcode design |
 | Yoav Weiss | @yoavw | Co-author; lead author of ERC-8421 Frame Transaction Alternative Mempools |
-| Alex Forshtat | @forshtat | Co-author, ERC-7562/4337 expertise; lead author of EIP-7906 Transaction Assertions and EIP-8209 Commit-Reveal Frames; co-author of ERC-8421 alternative mempools and the frame-native ERC-7902 rewrite |
+| Alex Forshtat | @forshtat | Co-author, ERC-7562/4337 expertise; lead author of EIP-7906 Transaction Assertions and EIP-8209 Commit-Reveal Frames; co-author of ERC-8421 alternative mempools and the frame-native ERC-7902 rewrite; reviewed the proof-frame design on the main thread (post #202) |
 | Dror Tirosh | @drortirosh | Co-author |
 | Shahaf Nacson | @shahafn | Co-author |
 | Derek Chiang | @derekchiang | Co-author (added Mar 13), EOA support, batching, precompile VERIFY |
@@ -315,8 +343,8 @@
 | Franco Victorio | @fvictorio | Raised question about validation-frame execution ordering vs non-frame txs |
 | dionysuzx | @dionysuzx | Hegotá meta-EIP maintainer, submitted PR #11537 moving EIP-8141 to CFI (merged Apr 30) |
 | Nero_eth | Nero_eth | ethresear.ch analyst; "Three Gates to Privacy" post framing mempool/FOCIL/VOPS constraints on privacy-pool flows through frame transactions |
-| Toni Wahrstätter | @nerolation | Author of PR #11584 (2D nonces, closed), co-author of EIP-8250 Keyed Nonces (PR #11598, merged May 11), author of PR #11662 (EXPIRY_VERIFIER frame, merged May 14), co-author with lightclient of EIP-8266 Expiring Nonces (PR #11692, merged May 22), and co-author with soispoke and vbuterin of EIP-8272 Recent Roots (PR #11726, merged Jun 5). Added to EIP-8141's `author` header in PR #11662; authored EIP-8250's block-access-list and single-use-key changes (#12457, #12511) and the open floor-pricing PR #12559; proposed excluding calldata from `MAX_VERIFY_GAS` (#12617) and the payload placement of EIP-8288 proofs (#12549) |
-| Thomas Thiery | @soispoke | Lead author of EIP-8250 Keyed Nonces and EIP-8272 Recent Roots, including the canonical-frame redesign (#12281); author of EIP-8369 VOPS Profiles (merged Sep 1), the approval-rollback fix #12458, and the MATCHA mempool-width proposal; completed EIP-8141 fee settlement in #11969 |
+| Toni Wahrstätter | @nerolation | Author of PR #11584 (2D nonces, closed), co-author of EIP-8250 Keyed Nonces (PR #11598, merged May 11), author of PR #11662 (EXPIRY_VERIFIER frame, merged May 14), co-author with lightclient of EIP-8266 Expiring Nonces (PR #11692, merged May 22), and co-author with soispoke and vbuterin of EIP-8272 Recent Roots (PR #11726, merged Jun 5). Added to EIP-8141's `author` header in PR #11662; authored EIP-8250's block-access-list and single-use-key changes (#12457, #12511) and the open floor-pricing PR #12559; proposed excluding calldata from `MAX_VERIFY_GAS` (#12617) and the payload placement of EIP-8288 proofs (#12549); added the set-delegate operation (#12853), the frame-wide floor (#12559), the leanSPHINCS parameters (#12912), and EIP-8151's vouch escape hatch (#12862); stated the de facto Hegotá EL scope on the Dec 15 PQAI call |
+| Thomas Thiery | @soispoke | Lead author of EIP-8250 Keyed Nonces and EIP-8272 Recent Roots, including the canonical-frame redesign (#12281); author of EIP-8369 VOPS Profiles (merged Sep 1), the approval-rollback fix #12458, and the MATCHA mempool-width proposal; completed EIP-8141 fee settlement in #11969; became an EIP-8141 co-author with the reserved `nonce_keys` field (#12852), removed `PROOF_COMMIT_FLAG` (#12848), and extended the signing hash to 40 bytes (#12931) |
 | Pedro Gomes | @pedrouid | Author of the bundled guarantor, keyed-nonce, and signer-binding proposals #11643/#11681 (#11681 closed stale Aug 14); proposed the three-EIP Composable Native AA split of EIP-8130 (#12248, closed Sep 3) and the open checkpointed-Keystore PRs #12293/#12313; ERC-8286 co-author |
 | German Abal | @ariutokintumi | Co-founder/architect of EVVM (contract-native AA framework); contributed a production-perspective comparison on the magicians thread (post #148, May 7) on per-environment policy, async execution, batch granularity, and reservation primitives |
 | Sam Wilson | @SamWilsn | EIP editor; spec-coherence review (post #149, May 8) on naming, empty-target representation, opcode-budget, and `FRAMEDATACOPY` revert semantics |
@@ -324,8 +352,8 @@
 | Thomas Coratger | (not on GitHub directly in PR author list) | Co-author with vbuterin of EIP-8288 (PR #11772, opened Jun 5): Frame type for PQ sig and STARK aggregation. Lean Ethereum tooling contributor |
 | Milos Stankovic | @morph-dev | Author of PR #11814 (spec cleanup and clarifications, merged Jul 7): default-code index-0 signature rule later refined by #11954, public-mempool expiry-first rule, signer defaulting to `tx.sender`, validation-prefix flag matching, and ERC-20 sponsor clarification |
 | Stavros Vlachakis | @svlachakis | EIP-8141 co-author added by #12062; authored July signature, refund, receipt, blob, fee-bound, direct-evaluation, replacement, log, and paymaster work; reverted the unreviewed legacy-share change (#12587) and authored EIP-8456 `CALLSTATUS` |
-| Daniil Ankushin | @AnkushinDaniil | Implementation-focused contributor (Nethermind); authored EIP-7778 block accounting (#12226), the producer re-execution bound (#12213), EIP-8288 and EIP-8272 hardening, EIP-7906 co-authorship, ERC-8403 Account Authority Lifecycle, and the open set-code (#12506) and `MAX_VERIFY_GAS` floor (#12301) PRs; proposed raising `MAX_VERIFY_GAS` to 300,000 (#12644) and drafted EIP-8497 FOCIL omission witnesses |
-| Marchhill | @Marchhill | Implementation-focused contributor (Nethermind); authored atomic approval safety #12109, warm-set pinning #12113, validation-opcode cleanup #12167, precompile dispatch #12157, EIP-8361, FOCIL Profile 2 PRs, and open canonical-paymaster (#12041) and signer-key-authority (#12505) work |
+| Daniil Ankushin | @AnkushinDaniil | Implementation-focused contributor (Nethermind); authored EIP-7778 block accounting (#12226), the producer re-execution bound (#12213), EIP-8288 and EIP-8272 hardening, EIP-7906 co-authorship, ERC-8403 Account Authority Lifecycle, and the open set-code (#12506) and `MAX_VERIFY_GAS` floor (#12301) PRs; proposed raising `MAX_VERIFY_GAS` to 300,000 (#12644) and drafted EIP-8497 FOCIL omission witnesses; ERC-8403 merged Nov 25 and is being adapted to proof frames (#2375) |
+| Marchhill | @Marchhill | Implementation-focused contributor (Nethermind); authored atomic approval safety #12109, warm-set pinning #12113, validation-opcode cleanup #12167, precompile dispatch #12157, EIP-8361, FOCIL Profile 2 PRs, and open canonical-paymaster (#12041) and signer-key-authority (#12505) work; drafted the ML-DSA-44 protocol verifier (#12902) and the proof-frame aggregation rewrite of EIP-8288 (#12787) |
 | Mislav Javor | @oxshaman | Lead author of ERC-8211 Smart Batching (ERC PR #1638); the proposal names EIP-8141 SENDER frames as a forward-compatibility execution transport, without taking it as a dependency |
 | Giulio Rebuffo | @Giulio2002 | Author of EIP-8202 Scheme-Agile Transactions (PR #11438, merged Apr 22) and its Falcon-512 support; raised the "smart wallet tax" critique of EIP-8141 in the Frame-vs-SchemedTransactions thread |
 | Dragan Rakita | @rakita | Author of EIP-8175 Composable Transaction (PR #11355, merged Mar 10), the flat-composition alternative to frame-based AA |
@@ -358,6 +386,15 @@
 | yperbasis | @yperbasis | Erigon; proposed banning precompile `EXTCODEHASH` during validation (#12596) |
 | ja7ad | @ja7ad | Author of EIP-8455 `RESERVOIR`, which reads a frame's `state_gas_left` |
 | muhammadaus | @muhammadaus | Author of ERC-8339 Receiver-Attested Transfers, which uses EIP-8141 guard frames |
+| tcoratger | @tcoratger | EIP-8288 co-author; specified leanSPHINCS by its leanVM crate (#12826) and opened several proof-frame and EIP-8272 clarifications |
+| chfast | @chfast | Proposed fixes for the frame-transaction SELFDESTRUCT replay (#12898) and VERIFY-only approval (#12907) |
+| spencer-tb | @spencer-tb | Proposed the SHAKE256 signing hash (#12954) and the SELFDESTRUCT ban in frames (#12946) |
+| kevaundray | @kevaundray | Reviewed verifier-defined claims, warning that a transaction hash equal to the signature hash lets one signature serve both |
+| etan-status | @etan-status | Proposed SSZ with tree hashes for frame transactions (#12845) |
+| benjaminion | @benjaminion | Hegotá meta-EIP maintainer; recorded FOCIL's decline and the PQ material registration SFI (#12908) |
+| VanshSahay | @VanshSahay | Pushed proof-independent transaction identity during the proof-frame review |
+| siriusthemaster | siriusthemaster | Measured SLH-DSA and leanSPHINCS proof frames on hegota-devnet-0 (posts #208-209) |
+| ariutokintumi | ariutokintumi | Measured stateful hash-based verifiers against the 100k cap on hegota-devnet-0 (posts #204, #206) |
 
 ## External Resources
 
@@ -430,10 +467,26 @@
 - [All Core Devs - Consensus (ACDC) #191, November 12, 2026](https://ethereum-magicians.org/t/all-core-devs-consensus-acdc-191-november-12-2026/30139)
 - [Frame Transaction Breakout #8, Nov 17, 2026](https://ethereum-magicians.org/t/frame-transaction-breakout-8-nov-17-2026/30274)
 - [Thoughts on pqai, Hegota, and FOCIL](https://ethereum-magicians.org/t/thoughts-on-pqai-hegota-and-focil/30421)
-- [Add EIP: Dependency frames for leanSPHINCS signatures](https://ethereum-magicians.org/t/add-eip-dependency-frames-for-leansphincs-signatures/30448)
+- [EIP-8504: Proof frames for leanSPHINCS signatures](https://ethereum-magicians.org/t/eip-8504-proof-frames-for-leansphincs-signatures/30448)
 - [All Core Devs - Execution (ACDE) #249, November 19, 2026](https://ethereum-magicians.org/t/all-core-devs-execution-acde-249-november-19-2026/30071)
 - [EIP-8455: RESERVOIR Opcode](https://ethereum-magicians.org/t/eip-8455-reservoir-opcode/30116)
 - [ERC-8339: Receiver-Attested Transfers](https://ethereum-magicians.org/t/erc-8339-receiver-attested-transfers/29017)
+- [All Core Devs - Testing (ACDT) #104, November 23, 2026](https://ethereum-magicians.org/t/all-core-devs-testing-acdt-104-november-23-2026/30411)
+- [All Core Devs - Consensus (ACDC) #192, November 26, 2026](https://ethereum-magicians.org/t/all-core-devs-consensus-acdc-192-november-26-2026/30388)
+- [All Core Devs - Testing (ACDT) #105, November 30, 2026](https://ethereum-magicians.org/t/all-core-devs-testing-acdt-105-november-30-2026/30500)
+- [All Core Devs - Execution (ACDE) #250, December 3, 2026](https://ethereum-magicians.org/t/all-core-devs-execution-acde-250-december-3-2026/30463)
+- [All Core Devs - Testing (ACDT) #106, December 7, 2026](https://ethereum-magicians.org/t/all-core-devs-testing-acdt-106-december-7-2026/30560)
+- [PQ-EL Breakout #1, December 8, 2026](https://ethereum-magicians.org/t/pq-el-breakout-1-december-8-2026/30604)
+- [All Core Devs - Consensus (ACDC) #193, December 10, 2026](https://ethereum-magicians.org/t/all-core-devs-consensus-acdc-193-december-10-2026/30538)
+- [All Core Devs - Testing (ACDT) #107, December 14, 2026](https://ethereum-magicians.org/t/all-core-devs-testing-acdt-107-december-14-2026/30711)
+- [PQAI Community Call: App and Wallet Impact, December 15, 2026](https://ethereum-magicians.org/t/pqai-community-call-app-and-wallet-impact-december-15-2026/30723)
+- [All Core Devs - Execution (ACDE) #251, December 17, 2026](https://ethereum-magicians.org/t/all-core-devs-execution-acde-251-december-17-2026/30625)
+- [Why 160 bits should be Ethereum's long-term security level](https://ethereum-magicians.org/t/why-160-bits-should-be-ethereums-long-term-security-level/30775)
+- [EIP-7851: Code-Controlled EOA Delegation](https://ethereum-magicians.org/t/eip-7851-code-controlled-eoa-delegation/22344)
+- [EIP-8151: Account Code Restricted ecRecover](https://ethereum-magicians.org/t/eip-8151-account-code-restricted-ecrecover/27690)
+- [EIP-8425: secp256k1 Retirement and Account Recovery](https://ethereum-magicians.org/t/eip-8425-secp256k1-retirement-and-account-recovery/29770)
+- [Paths to post-quantum execution in Hegotá: an experimental comparison](https://ethresear.ch/t/paths-to-post-quantum-execution-in-hegota-an-experimental-comparison/26304)
+- [FOCIL and Ethereum's PQ transition](https://ethresear.ch/t/focil-and-ethereums-pq-transition/26292)
 
 ## Competing Standards
 

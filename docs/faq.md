@@ -22,7 +22,7 @@ No. It is a draft EIP Scheduled for Inclusion in the Hegotá upgrade (Aug 27) an
 
 **1.5. What new opcodes does it introduce?**
 
-Seven: `APPROVE`, `TXPARAM`, `FRAMEDATALOAD`, `FRAMEDATACOPY`, `FRAMEPARAM`, `SIGPARAM`, and `SIGDATACOPY` (`0xaa`, `0xb0`-`0xb5`). Sibling EIP-7906 adds two more for `ASSERT` frames. [Details →](/current-spec#transaction-structure)
+Six: `APPROVE`, `TXPARAM`, `FRAMEDATALOAD`, `FRAMEDATACOPY`, `FRAMEPARAM`, and `HASCLAIM` (`0xaa`, `0xb0`-`0xb4`). `HASCLAIM` replaced `SIGPARAM` and `SIGDATACOPY` when proof frames arrived (Dec 5). [Details →](/current-spec#transaction-structure)
 
 ---
 
@@ -72,7 +72,7 @@ EIP-7702 relies on ECDSA for its authorization list, making it incompatible with
 
 **4.1. What does EIP-8141 mean for regular users?**
 
-Users get gas sponsorship, atomic batching, and secp256k1 default-code signing without needing to deploy smart contracts, migrate to new addresses, or rely on third-party relayers. Passkeys/P256 are supported as protocol-validated outer signatures, but codeless EOA default code does not accept them directly.
+Users get gas sponsorship, atomic batching, and secp256k1 default-code signing without needing to deploy smart contracts, migrate to new addresses, or rely on third-party relayers. Passkeys and post-quantum keys need account code that checks proof-frame claims.
 
 **4.2. Can I keep my existing EOA address?**
 
@@ -92,7 +92,7 @@ No. The protocol has built-in default behavior for codeless accounts: secp256k1 
 
 **4.6. Is this compatible with passkeys / biometrics?**
 
-Partly. The outer signatures list includes canonical low-`s` `P256 (0x2)`, but codeless EOA default code does not accept it. Passkey/WebAuthn authorization therefore needs deployed account code or a future extension EIP.
+Through account code: a passkey account proves its signature with a contract verifier that calls the `P256VERIFY` precompile. The short-lived P-256 protocol verifier was removed on Dec 11.
 
 **4.7. How do I send ETH to someone with a frame transaction?**
 
@@ -138,17 +138,17 @@ Move validation logic from `validateUserOp` into VERIFY frame code that calls `A
 
 Yes, via account code. Default code covers only secp256k1 at signature index 0 on the primary key; richer policies (expiry, per-call caps, allowlists) live in the account's own VERIFY logic and remain valid on-chain. Whether such a transaction propagates publicly depends on the [mempool tier](/mempool-strategy#two-tiers-in-one-mempool) it fits.
 
-**5.8. How do custom verifiers get signature bytes without circular hashes?**
+**5.8. How do signatures avoid circular hashes?**
 
-They put witness bytes in a 100-gas `ARBITRARY` entry. `SIGPARAM` exposes its length, `SIGDATACOPY` copies the bytes, and empty-`msg` entries elide the bytes from the canonical hash.
+Each proof frame's bytes are replaced by their length in the signature hash, and a zero `msg` in the claim stands for that hash. Proof bytes are never signed or readable by other frames.
 
 **5.9. Is there a standard for existing modular smart accounts to use frame transactions?**
 
 Yes. ERC-8286 (`requires: 7579, 8141`) merged Jul 28 and standardizes how an ERC-7579 validator returns the approval mode applied through `APPROVE` in a VERIFY frame. See [Developer Tooling](/developer-tooling#where-fragmentation-risk-still-lives).
 
-**5.10. Must wallets normalize P256 signatures?**
+**5.10. What happened to the signatures list?**
 
-Yes. EIP-8141 requires canonical low-`s` P256 even though `P256VERIFY` accepts high-`s`; wallets must replace high `s` with `SECP256R1N - s`.
+PR #12714 (Dec 5) replaced it with leading `PROOF` frames; account code checks the proven claims with `HASCLAIM`. [See Proof Frames →](/current-spec#proof-frames)
 
 **5.11. Is there a standard wallet API for frame transactions?**
 
@@ -156,7 +156,7 @@ ERC-7902 was rewritten on Oct 20 to define EIP-5792 capabilities for frames: pay
 
 **5.12. Can a frame account use authenticator contracts like EIP-8130's?**
 
-Yes. EIP-8397 (merged Oct 14) adds an `AUTHENTICATOR` signature scheme whose interface matches the EIP-8130 Keystore's authenticators; the account's VERIFY frame decides which to trust.
+Yes. Any contract can be a proof-frame verifier in a pure context, so a Keystore-style authenticator can prove claims that the account's VERIFY frame then checks.
 
 ---
 
@@ -164,23 +164,23 @@ Yes. EIP-8397 (merged Oct 14) adds an `AUTHENTICATOR` signature scheme whose int
 
 **6.1. Is EIP-8141 post-quantum safe?**
 
-The transaction format itself has no ECDSA dependency. Accounts choose their own signature scheme in VERIFY frames, and custom witness bytes can live in `ARBITRARY` entries read through `SIGPARAM`/`SIGDATACOPY`. Any PQ algorithm can be used by account code without changing the envelope.
+The format has no ECDSA dependency and ships a native hash-based leanSPHINCS verifier; any other scheme can run as a contract verifier. Accounts are safe once they migrate off their ECDSA key.
 
 **6.2. How does this compare to other proposals?**
 
-EIP-8141 offers the most flexible PQ path (account code, `ARBITRARY` witnesses, EIP-8397 authenticators, EIP-8288 aggregation). EIP-8202 supports Falcon-512 natively; EIP-8130 + EIP-8430 needs a canonical PQ authenticator in its Keystore. [Full comparison →](/competing-standards#ecdsa-decoupling)
+EIP-8141 offers the most flexible PQ path (a native leanSPHINCS verifier, contract verifiers, later EIP-8288 aggregation). EIP-8202 supports Falcon-512 natively; EIP-8130 + EIP-8430 needs a canonical PQ authenticator in its Keystore. [Full comparison →](/competing-standards#ecdsa-decoupling)
 
 **6.3. Is EIP-8288 signature aggregation part of Hegotá?**
 
-Not yet. EIP-8288 merged Sep 9 as a draft, but it is not tracked in the Hegotá meta-EIP and only leanSPHINCS dependencies are usable until `LEANSTARK_SCHEME` is defined. [See PQ Roadmap →](/pq-roadmap#2-pq-ready-precompiles-and-opcodes)
+No. Aggregation is deferred to a planned follow-up fork (Izar), so a leanSPHINCS transaction costs roughly 200,000-300,000 gas in Hegotá. [See PQ Roadmap →](/pq-roadmap#2-pq-ready-precompiles-and-opcodes)
 
 **6.4. How can an existing EOA retire its ECDSA key?**
 
-The Hegotá path pairs EIP-8298 `SETCODEFROM` (adopt code in place) with EIP-8151 (`ecRecover` ignores keys of accounts with code), both CFI, though EIP-8151 was flagged high-risk at ACDE #249; the account keeps transacting through frames. [See PQ Roadmap →](/pq-roadmap#5-complete-secp256k1-revocability)
+With one frame transaction: default code's set-delegate writes the EIP-7851 marker, disabling ECDSA and installing a PQ wallet. EIP-8151 then stops `ecRecover` from honoring the old key. [See PQ Roadmap →](/pq-roadmap#5-complete-secp256k1-revocability)
 
 **6.5. How will leanSPHINCS signatures fit into frame transactions?**
 
-Still open: a native scheme (#12616), an `ARBITRARY` witness (#12668), EIP-8504 dependency frames, and EIP-8288 aggregation compete; Breakout #8 preferred an EIP-8288-compatible path. [See PQ Roadmap →](/pq-roadmap#2-pq-ready-precompiles-and-opcodes)
+As proof frames to the native `LEANSPHINCS_VERIFIER` (21,200 gas, 36-byte keys today; 40-byte keys pending in #12932). [See PQ Roadmap →](/pq-roadmap#2-pq-ready-precompiles-and-opcodes)
 
 ---
 
@@ -295,11 +295,11 @@ Yes. Frame transactions touch consensus, mempool policy, p2p propagation, client
 
 **10.3. What is EIP-8141's Hegotá inclusion status?**
 
-Scheduled for Inclusion (SFI) since Aug 27 and confirmed as headliner. At ACDE #249 (Nov 19) teams converged on a narrow fork around frames and its companions, with the spec due by mid-December.
+SFI since Aug 27 and the core of a minimal post-quantum fork with EIP-7851 and EIP-8151; FOCIL was declined Dec 11. ACDE #251 (Dec 17) ratifies the scope.
 
 **10.4. How are frame and signature bytes charged?**
 
-They contribute to intrinsic execution gas and the EIP-7976 calldata floor (64 gas per byte). Elided signature bytes are priced by length alone and their lengths are committed in the signature hash (PR #12502).
+Every encoded frame byte counts toward a 64-gas-per-byte floor (PR #12559). Proof bytes are priced by length alone, and verification is paid from each proof frame's own limit.
 
 **10.5. What do frame receipt status values mean?**
 
@@ -307,7 +307,7 @@ They contribute to intrinsic execution gas and the EIP-7976 calldata floor (64 g
 
 **10.6. Did the sibling EIPs collide with EIP-8141's introspection assignments?**
 
-They did, and all are resolved: EIP-8272 dropped its `0xb5` opcode, and modes are now a set each sibling extends (PR #12453), with no central registry.
+Repeatedly. `PROOF = 3` pushed EIP-7906 to 4 and EIP-8288 to 5, which now collides with EIP-8209 (fix in #12869); there is no central registry.
 
 **10.7. How much gas does APPROVE cost?**
 
@@ -319,19 +319,19 @@ No. Every frame's execution and state pools are isolated, and the two dimensions
 
 **10.9. Are there frame-transaction devnets?**
 
-Yes. `bogota-devnet-1` runs EIP-8141 with EIP-8250, EIP-8272, and EIP-7906; `bogota-devnet-2` (Oct 29) adds the `max_fee` budget, EIP-8298, and EIP-8151, with Besu joining Nov 17.
+Yes. After the bogota series, `hegota-devnet-0` (Dec 14) runs frames with proof frames, EIP-7851, and EIP-8151 on seven execution clients.
 
 **10.10. Which sibling EIPs are in Hegotá?**
 
-EIP-8250, EIP-8272, and EIP-7906 are CFI and EIP-8369 is PFI. EIP-8266, EIP-8288, EIP-8209, and EIP-8397 are not listed in the meta-EIP.
+Effectively only EIP-7851 and EIP-8151. EIP-8250, EIP-8272, and EIP-7906 remain CFI but were pulled from devnets in the December downscope.
 
 **10.11. How do wallets set fees for a frame transaction?**
 
 With one `max_fee` wei budget covering execution, state, and blob gas, plus `max_priority_fee_per_gas` (PR #12414, Oct 22). Unused budget is refunded, and `GASPRICE` is a lower bound.
 
-**10.12. Will the signatures list stay in the envelope?**
+**10.12. Is the transaction encoding final?**
 
-Possibly not: Breakout #8 (Nov 17) leaned toward replacing it with an EIP-8288-compatible PROOF frame mode, though no PR exists yet.
+Not yet: SSZ tree hashing (#12845), a SHAKE256 signing hash (#12954), and a proof-free transaction hash (#12882) are open.
 
 ---
 
