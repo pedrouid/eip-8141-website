@@ -45,7 +45,7 @@ Nodes may directly evaluate a prefix when every frame uses default code, the exp
 
 **Producer re-execution bound** (PR #12213, merged Sep 29): a transaction pays nothing until a frame approves payment, so block producers SHOULD bound unpaid re-execution of a prefix that never approves and MAY evict it after repeated failed build attempts. This is local policy, not consensus.
 
-**Proof frames** (PR #12714, Dec 5) may precede any recognized prefix; their budgets count toward `MAX_VERIFY_GAS`, and native secp256k1 and leanSPHINCS claims are checked statelessly before any state read. What this enables: default-code secp256k1 EOAs, leanSPHINCS accounts, bounded custom validation, ETH-funded canonical sponsorship, and non-canonical sponsors within the one-pending-tx cap. lightclient has proposed dropping sponsored transactions from the first milestone's mempool (ACDT #106).
+**Proof frames** (PR #12714, Dec 5) may precede any recognized prefix; their budgets count toward `MAX_VERIFY_GAS`, and native secp256k1 and leanSPHINCS claims are checked statelessly before any state read. What this enables: default-code secp256k1 EOAs, leanSPHINCS accounts, bounded custom validation, ETH-funded canonical sponsorship, and non-canonical sponsors within the one-pending-tx cap. lightclient has proposed dropping sponsored transactions from the first milestone's mempool (ACDT #106), and the Eisblume interop (Dec 15-17) agreed to minimize mempool rules beyond expiry while admitting a keystore if wallet teams present one that is safe there.
 
 ### ERC-20 gas repayment {#erc20-paymaster-patterns}
 
@@ -74,9 +74,9 @@ A newer risk: under EIP-7906, a sender's own `ASSERT` frame can roll back the ex
 
 For use cases exceeding restrictive policy: **privacy protocols** that read nullifier state outside `tx.sender`, and **trustless ERC-20 paymasters** that read token storage.
 
-ERC-8421 (Yoav Weiss, Dror Tirosh, Alex Forshtat, Shahaf Nacson, and co-authors; opened Sep 22) is the first concrete specification. It defines a framework for alternative mempools with their own validation rulesets, plus a standard permissionless ruleset that is mostly backward compatible with ERC-7562: staking registry, reputation, per-entity verification budgets (`MAX_VERIFY_GAS_PER_ENTITY`), and a `pre_verify` frame subclass. Review aligned its nonce rules with EIP-8250 and exempted staked senders from the same-sender cap; a skeptic (post #4) asked why it would succeed where ERC-4337 alternative mempools did not. It is not a precondition for shipping EIP-8141.
+ERC-8421 (Yoav Weiss and the ERC-4337 team, opened Sep 22) is the first concrete specification. It defines a framework for alternative mempools with their own validation rulesets, plus a standard permissionless ruleset that is mostly backward compatible with ERC-7562: staking registry, reputation, per-entity verification budgets (`MAX_VERIFY_GAS_PER_ENTITY`), and a `pre_verify` frame subclass. Review aligned its nonce rules with EIP-8250 and exempted staked senders from the same-sender cap; a skeptic (post #4) asked why it would succeed where ERC-4337 alternative mempools did not. It is not a precondition for EIP-8141.
 
-Transactions outside both tiers remain consensus-valid and reach builders through private channels.
+Transactions outside both tiers stay consensus-valid and reach builders privately.
 
 ---
 
@@ -140,15 +140,15 @@ The [Svalbard interop AA breakout](https://hackmd.io/@nixorokish/svalbard-aa-bre
 
 ### Mempool Health and Censorship Resistance
 
-Nodes that cannot validate frame transactions cannot propagate them or enforce FOCIL inclusion lists covering them. The restrictive tier is validatable by minimal nodes, and FOCIL nodes default to it; whether that suffices depends on FOCIL adoption, itself contested for Hegotá.
+Nodes that cannot validate frame transactions cannot propagate them or enforce FOCIL inclusion lists covering them. The restrictive tier is validatable by minimal nodes, and FOCIL nodes default to it; FOCIL was declined for Hegotá, so inclusion-list coverage waits for a later fork.
 
 ### Verification Budget
 
-Research argues 100k is too low: privacy spends measured [211,828-351,828](https://ethresear.ch/t/eip-8141-and-minimum-required-validation-budget-for-privacy-applications/25889) and [679,322](https://ethresear.ch/t/a-privacy-pool-on-frame-transactions-what-works-and-the-case-that-does-not-yet/26223) gas, and on hegota-devnet-0 SLH-DSA and stateful hash-based contract verifiers did not fit, while seven clients rejected a 300k-prefix transaction. Nethermind's [DoS benchmark](https://ethresear.ch/t/how-large-can-eip-8141s-validation-budget-be-a-mempool-dos-benchmark/26224) found 300k viable, and PR #12644 would raise the cap, but lightclient is holding it while Hegotá is downscoped. #12617 would stop counting calldata against it.
+Research argues 100k is too low: privacy spends measured [211,828-351,828](https://ethresear.ch/t/eip-8141-and-minimum-required-validation-budget-for-privacy-applications/25889) and [679,322](https://ethresear.ch/t/a-privacy-pool-on-frame-transactions-what-works-and-the-case-that-does-not-yet/26223) gas, and on hegota-devnet-0 SLH-DSA and stateful hash-based contract verifiers did not fit, while seven clients rejected a 300k-prefix transaction. Nethermind's [DoS benchmark](https://ethresear.ch/t/how-large-can-eip-8141s-validation-budget-be-a-mempool-dos-benchmark/26224) found 300k viable, and PR #12644 would raise the cap, but lightclient is holding it while Hegotá is downscoped. #12617 would stop counting calldata against it, as the interop agreed.
 
 ### Per-Sender Concurrency
 
-The spec keeps one pending transaction per sender. soispoke's [MATCHA](https://ethresear.ch/t/mempool-account-transaction-capacity-from-historical-activity-matcha/25949) proposes mempool width earned from finalized gas, which Nethermind has partially implemented; EIP-8250's keyed-nonce concurrency (#12039) is idle.
+The spec keeps one pending transaction per sender. soispoke's [MATCHA](https://ethresear.ch/t/mempool-account-transaction-capacity-from-historical-activity-matcha/25949) proposes mempool width earned from finalized gas, which Nethermind has partially implemented; EIP-8250's keyed-nonce concurrency was declined for Hegotá at ACDE #251.
 
 ### Canonical Paymaster Adoption
 

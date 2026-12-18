@@ -2,7 +2,7 @@
 
 Comprehensive analysis of [EIP-8141](https://eips.ethereum.org/EIPS/eip-8141) (Frame Transaction) - tracking its origin, evolution through community feedback, competing proposals, and open concerns.
 
-Last updated: December 17, 2026. Tracks the PROOF-frame redesign that replaced the signatures list (#12714) with `HASCLAIM`, native secp256k1 and leanSPHINCS verifiers, and contract verifiers; the reserved `nonce_keys` field (#12852); the default-code set-delegate migration via EIP-7851 (#12853); the frame-wide calldata floor (#12559); the 40-byte signing hash (#12931); Hegotá's post-quantum rescope with FOCIL declined; hegota-devnet-0; and discussion through post #214. ACDE #251 (Dec 17) is set to ratify the final Hegotá scope.
+Last updated: December 17, 2026. Tracks the PROOF-frame redesign that replaced the signatures list (#12714) with `HASCLAIM`, native secp256k1 and leanSPHINCS verifiers, and contract verifiers; the reserved `nonce_keys` field (#12852); the default-code set-delegate migration via EIP-7851 (#12853); the frame-wide calldata floor (#12559); the 40-byte signing hash (#12931); Hegotá's post-quantum rescope with FOCIL declined; hegota-devnet-0; the Eisblume interop decisions for hegota-devnet-1; ACDE #251 (Dec 17) locking Hegotá with EIP-7851 and EIP-8151 SFI and twenty EIPs declined; and discussion through post #214.
 
 ## Documents
 

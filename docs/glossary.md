@@ -246,7 +246,7 @@ A reference for the jargon that appears across this site. Entries are grouped by
 
 **Lean Ethereum (LEANSPHINCS / LEANSTARK)** — Hash-based signature and STARK tooling for post-quantum Ethereum. EIP-8141 ships leanSPHINCS as the native `LEANSPHINCS_VERIFIER` (following the ethereum/lean-sphincs spec, raised to 160-bit security in December); EIP-8288 uses `LEANSPHINCS_SCHEME = 0x10` and reserves `LEANSTARK_SCHEME = 0x11` for aggregation. Keccak-256 was adopted for all hash-based PQ cryptography.
 
-**ML-DSA / SLH-DSA verifiers** — Draft protocol verifiers for PROOF frames for the NIST post-quantum schemes: ML-DSA-44 (#12902, Marchhill) and SLH-DSA-SHAKE-256s/f (#12945, lightclient and Ansgar Dietrichs). ML-DSA acceleration will intentionally not ship on L1; SLH-DSA contract verifiers exceed the 100k public-mempool cap.
+**ML-DSA / SLH-DSA verifiers** — Draft protocol verifiers for PROOF frames for the NIST post-quantum schemes: ML-DSA-44 (#12902, Marchhill) and SLH-DSA-SHAKE-256s/f (EIP-8562, #12945, lightclient and Ansgar Dietrichs), with a P-384/P-521 companion (#12955). ACDE #251 put all three at PFI, default out, after Circle asked for ML-DSA-65 and SLH-DSA-192 for HSM keys; SLH-DSA contract verifiers exceed the 100k public-mempool cap.
 
 **Low-s enforcement** — A rule requiring ECDSA signatures to use the canonical, lower-half `s` value. Prevents signature malleability. PR #11937 pins EIP-8141's outer secp256k1 encoding to recovery id `0/1`, non-zero in-range `r`, and low-`s` for every protocol-validated entry.
 
@@ -328,6 +328,8 @@ Proposals EIP-8141 depends on, supersedes, or interacts with. For full context o
 
 **[EIP-3607](https://eips.ethereum.org/EIPS/eip-3607)** — Rejects transactions from senders that have deployed code. Conflicted with frame transactions allowing contract-account senders; [PR #11272](https://github.com/ethereum/EIPs/pull/11272) (merged May 5, 2026) added EIP-3607 to the `requires` header with an explicit carve-out: the origination check does not apply to frame transactions, while non-frame transaction validation is unchanged.
 
+**[EIP-4758](https://eips.ethereum.org/EIPS/eip-4758)** — Deactivate `SELFDESTRUCT` (turn it into `SENDALL` for every transaction). Kept at PFI for Hegotá at ACDE #251 as the fallback if banning `SELFDESTRUCT` only inside frame transactions proves unsafe.
+
 **[EIP-4844](https://eips.ethereum.org/EIPS/eip-4844)** — Blob transactions for L2 data availability. EIP-8141 validates KZG versioned hashes, exposes `BLOBHASH`, and includes blob gas in payer settlement.
 
 **[EIP-7594](https://eips.ethereum.org/EIPS/eip-7594)** — PeerDAS networking and pooled-transaction wrapper used to propagate frame transactions with blob cells and proofs (PR #11985).
@@ -350,9 +352,9 @@ Proposals EIP-8141 depends on, supersedes, or interacts with. For full context o
 
 **[EIP-7843](https://eips.ethereum.org/EIPS/eip-7843)** — Slot-number-as-data EIP. Exposes the current slot number to the EVM; EIP-8272 (Recent Roots) requires it so validation can derive `current_slot` without reading `block.timestamp`.
 
-**[EIP-7851](https://eips.ethereum.org/EIPS/eip-7851)** — Code-Controlled EOA Delegation (`SETSELFDELEGATE`, opcode `0xA7`). Writes the `0xef0101` marker that delegates an account and permanently disables its ECDSA key. Chosen over EIP-8298 as the post-quantum migration path (PQ-EL Breakout #1, Dec 8) and required by EIP-8141 since PR #12853, although the Hegotá meta-EIP still lists it as declined.
+**[EIP-7851](https://eips.ethereum.org/EIPS/eip-7851)** — Code-Controlled EOA Delegation (`SETSELFDELEGATE`, opcode `0xA7`). Writes the `0xef0101` marker that delegates an account and permanently disables its ECDSA key. Chosen over EIP-8298 as the post-quantum migration path (PQ-EL Breakout #1, Dec 8) and required by EIP-8141 since PR #12853. Moved from Declined straight to Scheduled for Inclusion in Hegotá at ACDE #251 (Dec 17).
 
-**[EIP-7906](https://eips.ethereum.org/EIPS/eip-7906)** — Transaction Assertions (CFI for Hegotá). Requires EIP-8141 and adds the `ASSERT = 3` frame mode with `TXTRACE (0xb6)` and `EVENTDATACOPY (0xb7)`; co-authored by lightclient and AnkushinDaniil since October.
+**[EIP-7906](https://eips.ethereum.org/EIPS/eip-7906)** — Transaction Assertions (Declined for Hegotá at ACDE #251). Requires EIP-8141 and adds the `ASSERT` frame mode (now `4` after `PROOF` took 3) with `TXTRACE (0xb6)` and `EVENTDATACOPY (0xb7)`; co-authored by lightclient and AnkushinDaniil since October.
 
 **[EIP-7928](https://eips.ethereum.org/EIPS/eip-7928)** — Block-level access lists. EIP-8141 intentionally has no transaction-level access list; block-level ALs handle optimization.
 
@@ -368,13 +370,13 @@ Proposals EIP-8141 depends on, supersedes, or interacts with. For full context o
 
 **[EIP-8038](https://eips.ethereum.org/EIPS/eip-8038)** — State-access gas repricing. Open EIP-8141 PR #12505 would price signer reads under it; EIP-8250 and EIP-8298 require it.
 
-**[EIP-8077](https://eips.ethereum.org/EIPS/eip-8077)** — Transaction-announcement source and nonce (CFI for Hegotá). PR #12139 defines how frame transactions announce `sender` and nonce under EIP-8250.
+**[EIP-8077](https://eips.ethereum.org/EIPS/eip-8077)** — Transaction-announcement source and nonce (Declined for Hegotá at ACDE #251). PR #12139 defines how frame transactions announce `sender` and nonce under EIP-8250.
 
 **[EIP-8081 (Hegotá meta)](https://github.com/ethereum/EIPs/blob/master/EIPS/eip-8081.md)** — The Hegotá fork meta-EIP tracking CFI/PFI/SFI/DFI status for candidate EIPs. EIP-8141 entered CFI via [PR #11537](https://github.com/ethereum/EIPs/pull/11537) (Apr 30) and SFI via [PR #12251](https://github.com/ethereum/EIPs/pull/12251) (Aug 27).
 
-**[EIP-8131](https://eips.ethereum.org/EIPS/eip-8131)** — Unified transaction content floor (CFI for Hegotá). Open PR #12503 would count frames, signatures, and blob hashes by encoded size.
+**[EIP-8131](https://eips.ethereum.org/EIPS/eip-8131)** — Unified transaction content floor (Declined for Hegotá at ACDE #251). Open PR #12503 would count frames, signatures, and blob hashes by encoded size.
 
-**[EIP-8151](https://eips.ethereum.org/EIPS/eip-8151)** — Account Code Restricted `ecRecover` (CFI for Hegotá). Returns empty output when the recovered address has code other than a 7702 delegation, retiring keys of accounts that adopted code; this makes `ecrecover` a code-dependent read for the 8141 mempool. PR #12653 (merged Nov 16) tracks recovered signers as mempool dependencies; ACDE #249 flagged the EIP as high-risk for Hegotá. A transient-storage "vouch" escape hatch (#12862) and a lower base cost (#12854) followed an analysis of contracts it could lock; it is in hegota-devnet-0.
+**[EIP-8151](https://eips.ethereum.org/EIPS/eip-8151)** — Account Code Restricted `ecRecover` (SFI for Hegotá since ACDE #251, Dec 17). Returns empty output when the recovered address has code other than a 7702 delegation, retiring keys of accounts that adopted code; this makes `ecrecover` a code-dependent read for the 8141 mempool. PR #12653 (merged Nov 16) tracks recovered signers as mempool dependencies; ACDE #249 flagged the EIP as high-risk for Hegotá. A transient-storage "vouch" escape hatch (#12862) and a lower base cost (#12854) followed an analysis of contracts it could lock; it is in hegota-devnet-0. Open #12949 and #12965 would move the vouch to a dedicated `VOUCH` precompile or instruction.
 
 **[EIP-8184 (LUCID)](https://eips.ethereum.org/EIPS/eip-8184)** — Encrypted mempool proposal. Incompatible with the restrictive tier; routes through expansive tier and onchain rebroadcasters.
 
@@ -382,15 +384,15 @@ Proposals EIP-8141 depends on, supersedes, or interacts with. For full context o
 
 **[EIP-8215 (Hash-Committed Account)](https://github.com/ethereum/EIPs/pull/11480)** — Open complementary PQ address-derivation proposal. New account addresses derive from a Merkle root of spending conditions rather than a public key; positioned alongside EIP-8141, not as a replacement for frame transactions.
 
-**[EIP-8250 (Keyed Nonces)](https://eips.ethereum.org/EIPS/eip-8250)** — First sibling EIP requiring EIP-8141 (CFI for Hegotá). Adds `(nonce_keys, nonce_seq)` replay-protection streams via `NONCE_MANAGER`, with state-gas first use (#12279), block-access-list key records (#12457), single-use keys at `nonce_seq == 2**64 - 1` (#12511), and a Nick's-method deployment (#12440).
+**[EIP-8250 (Keyed Nonces)](https://eips.ethereum.org/EIPS/eip-8250)** — First sibling EIP requiring EIP-8141 (Declined for Hegotá at ACDE #251). Adds `(nonce_keys, nonce_seq)` replay-protection streams via `NONCE_MANAGER`, with state-gas first use (#12279), block-access-list key records (#12457), single-use keys at `nonce_seq == 2**64 - 1` (#12511), and a Nick's-method deployment (#12440).
 
 **[EIP-8266 (Expiring Nonces)](https://eips.ethereum.org/EIPS/eip-8266)** — Second sibling EIP (`requires` EIP-8141 and EIP-8250). Sentinel-mode (`tx.nonce == 2**64 - 1`) time-windowed nonces via a `NONCE_RING` system contract (PR #11692 merged May 22).
 
-**[EIP-8272 (Recent Roots)](https://eips.ethereum.org/EIPS/eip-8272)** — Third sibling EIP (CFI for Hegotá). Since PR #12281 it adds no envelope field or opcode: a canonical `recent_root_verify` frame checks declared roots against `RECENT_ROOT_ADDRESS`.
+**[EIP-8272 (Recent Roots)](https://eips.ethereum.org/EIPS/eip-8272)** — Third sibling EIP (Declined for Hegotá at ACDE #251). Since PR #12281 it adds no envelope field or opcode: a canonical `recent_root_verify` frame checks declared roots against `RECENT_ROOT_ADDRESS`.
 
 **[EIP-8288 (In-mempool signature and proof aggregation)](https://eips.ethereum.org/EIPS/eip-8288)** — Fourth sibling EIP (vbuterin, Thomas Coratger), merged Sep 9 and renamed Sep 12. Adds `DEP_VERIFY_FRAME_MODE = 4` and a block-level `recursive_stark` proof; recursive-STARK soundness is an explicit trust assumption. Not tracked in the Hegotá meta-EIP.
 
-**[EIP-8298](https://eips.ethereum.org/EIPS/eip-8298)** — `SETCODEFROM (0xA7)` (CFI). Sets an account's code hash from an existing contract; the October migration path, superseded in practice by EIP-7851 in December, which also claims opcode `0xA7`.
+**[EIP-8298](https://eips.ethereum.org/EIPS/eip-8298)** — `SETCODEFROM (0xA7)` (Declined for Hegotá at ACDE #251). Sets an account's code hash from an existing contract; the October migration path, superseded in practice by EIP-7851 in December, which also claims opcode `0xA7`.
 
 **[EIP-8355](https://eips.ethereum.org/EIPS/eip-8355)** — ML-DSA precompiles. Declined for Inclusion in Hegotá at ACDE #247 over lattice concerns, with EIP-8288 aggregation suggested instead.
 
@@ -418,7 +420,11 @@ Proposals EIP-8141 depends on, supersedes, or interacts with. For full context o
 
 **[EIP-8512](https://eips.ethereum.org/EIPS/eip-8512)** — eth/74 dependency proof exchange (merged Nov 23). Lets syncing clients fetch EIP-8288 block proofs.
 
-**[EIP-8555](https://github.com/ethereum/EIPs/pull/12892)** — State Gas Refill on SELFDESTRUCT (draft), with an EIP-8141 settlement companion (#12893); left out of hegota-devnet-0.
+**[EIP-8555](https://github.com/ethereum/EIPs/pull/12892)** — State Gas Refill on SELFDESTRUCT (draft), with an EIP-8141 settlement companion (#12893); Declined for Hegotá at ACDE #251.
+
+**[EIP-8562](https://github.com/ethereum/EIPs/pull/12945)** — SLH-DSA protocol verifiers for proof frames (open draft, lightclient and Ansgar Dietrichs), aimed at keys held in HSMs. PFI for Hegotá, default out, since ACDE #251.
+
+**[EIP-8563](https://github.com/ethereum/EIPs/pull/12961)** — `KECCAKF1600 (0x21)` (open draft, kevaundray). Runs the Keccak-f[1600] permutation in place over a 200-byte memory buffer so SHAKE-based signature schemes can be verified in EVM code. Vitalik's alternative to native verifiers at ACDE #251; default-in for Hegotá but not yet SFI.
 
 **[ERC-4337](https://eips.ethereum.org/EIPS/eip-4337)** — The off-chain AA standard deployed today via bundlers, EntryPoint, and paymasters. EIP-8141 is its native protocol successor.
 
@@ -476,9 +482,11 @@ Each has a dedicated page in the [Alternatives](/competing-standards) sidebar gr
 
 **ACDE / ACDC** — *All Core Devs Execution* / *All Core Devs Consensus*. The two biweekly calls where protocol changes are discussed and moved between governance statuses. Meeting numbers (e.g., ACDE #233) are cited when decisions are captured.
 
-**Bogota devnet** — The frames devnet series (`bogota-devnet-*`, renamed from `frames-devnet-*` on Oct 12): devnet-1 ran EIP-8141 with EIP-8250, EIP-8272, and EIP-7906, and devnet-2 (Oct 29) added the `max_fee` budget, EIP-8298, and EIP-8151. devnet-3 was skipped in favor of the cross-layer `hegota-devnet-*` series, whose devnet-0 (Dec 14) runs frames with proof frames, EIP-7851, and EIP-8151.
+**Bogota devnet** — The frames devnet series (`bogota-devnet-*`, renamed from `frames-devnet-*` on Oct 12): devnet-1 ran EIP-8141 with EIP-8250, EIP-8272, and EIP-7906, and devnet-2 (Oct 29) added the `max_fee` budget, EIP-8298, and EIP-8151. devnet-3 was skipped in favor of the cross-layer `hegota-devnet-*` series, whose devnet-0 (Dec 14) runs frames with proof frames, EIP-7851, and EIP-8151, and whose devnet-1 (Dec 21) carries the Eisblume interop decisions.
 
 **CFI / PFI / SFI / DFI** — The four governance statuses tracked in the Hegotá meta-EIP ([EIP-8081](https://github.com/ethereum/EIPs/blob/master/EIPS/eip-8081.md)): *Considered for Inclusion*, *Proposed for Inclusion*, *Scheduled for Inclusion*, *Declined for Inclusion*. EIP-8141 reached CFI via PR #11537 (Apr 30) and SFI via PR #12251 (Aug 27). Under EIP-7723, SFI EIPs must ship in devnets with execution-specs tests.
+
+**Eisblume interop** — A three-day in-person sprint of execution-client teams in Berlin (Dec 15-17) that settled hegota-devnet-1. Its [decision log](https://hackmd.io/@matt/eisblume-decision-log) widens default code into a simple account for all users, sets a 40-byte SHAKE256-320 signing hash as the user-facing transaction identifier, drops the signature hash from `TXPARAM`, and proposes a 9,000-gas base cost and a 48-50 gas signature-byte floor.
 
 **EVVM** — A contract-native account-abstraction framework (~200 deployed instances since 2023). Its co-founder contributed a production-perspective comparison (Magicians post #148) on per-environment policy, async execution, and reservation primitives.
 
@@ -488,7 +496,7 @@ Each has a dedicated page in the [Alternatives](/competing-standards) sidebar gr
 
 **Headliner** — The informal label for a fork's flagship features. ACDE #245 confirmed EIP-8141 as Hegotá's headliner; a PR to record headliners in the meta-EIP (#12255) closed because headliners are not an EIP-7723 stage.
 
-**Hegotá** — The Ethereum hard fork after Glamsterdam. After a December post-quantum rescope it is a minimal PQ fork: EIP-8141 (SFI, headliner) with EIP-7851 and EIP-8151 on the execution layer and PQ material registration on the consensus layer; FOCIL was declined. ACDE #251 (Dec 17) ratifies the scope.
+**Hegotá** — The Ethereum hard fork after Glamsterdam. After a December post-quantum rescope it is a minimal PQ fork, locked at ACDE #251 (Dec 17): EIP-8141 (SFI, headliner) with EIP-7851 and EIP-8151 (both SFI) on the execution layer and PQ material registration (EIP-8483) on the consensus layer. FOCIL and twenty other candidates were declined; spec freeze is targeted for Dec 29.
 
 **Izar** — The name chosen at ACDC #193 (Dec 10) for the fork after Hegotá, where EIP-8288 signature aggregation is tentatively planned.
 

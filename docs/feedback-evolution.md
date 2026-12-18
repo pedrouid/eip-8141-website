@@ -1173,60 +1173,72 @@ It merged without October's shared nonce manager, keeping a parallel lane beside
 
 ## Phase 31: Post-Quantum Rescope and Proof Frames (Nov 23 – Dec 17)
 
-*A post-quantum scare turned Hegotá into a minimal PQ fork. Frames survived as its core while FOCIL and the companions fell away, and the signature model was rebuilt around proof frames in under three weeks.*
+*A post-quantum scare turned Hegotá into a minimal PQ fork. Frames survived as its core, the signature model was rebuilt around proof frames, and ACDE #251 locked the scope.*
 
 ### Breakouts Fold Into Testing Calls (Governance)
 
 *ACDT #104 — Nov 23*
 
-The Frame Transaction Breakouts were cancelled in favor of ACDT and async channels. lightclient held bogota-devnet-3 until the spec settled one question: a signature list or a proof frame forward-compatible with EIP-8288, with L2 feedback pushing him toward the frame.
+The Frame Transaction Breakouts were cancelled in favor of ACDT. lightclient held bogota-devnet-3 until the spec chose between a signature list and a proof frame compatible with EIP-8288; L2 feedback favored the frame.
 
 ### The Rescope (Governance)
 
 *ACDE #250 — Dec 3*
 
-A Dec 2 post-quantum advisory and Justin Drake's report of a credible classical attack on elliptic curves recast Hegotá. FOCIL's champions withdrew it and all six EL clients agreed; it was declined at ACDC #193 (Dec 10). lightclient tied the companions (EIP-8250, EIP-8272, EIP-7906) to the timeline and asked for a dormant keys field instead, which became the reserved `nonce_keys` (#12852, Dec 7).
+A Dec 2 post-quantum advisory and Justin Drake's report of a credible classical attack on elliptic curves recast Hegotá. FOCIL's champions withdrew it (declined Dec 10). lightclient tied the companions to the timeline and asked for a dormant keys field, which became `nonce_keys` (#12852).
 
 ### Proof Frames Chosen and Merged (Merged)
 
 *ACDT #105, Nov 30; lightclient — PR #12714, merged Dec 5*
 
-Testers picked the PROOF frame over a claims list, a hybrid, EIP-8504, and an extended signature list. The PR back-ported EIP-8288's claim mode so frames "ship with a good PQ signature scheme from day 1." Review produced the witness-hash transaction identity after AnkushinDaniil and VanshSahay showed swapping a proof changed the hash; segregated witnesses were deferred.
+Testers picked the PROOF frame over a claims list, a hybrid, and EIP-8504, so frames "ship with a good PQ signature scheme from day 1." Review produced the witness-hash transaction identity after AnkushinDaniil and VanshSahay showed swapping a proof changed the hash.
 
 ### Proofs Stay Unsigned (Merged)
 
 *soispoke — PR #12848, merged Dec 7*
 
-`PROOF_COMMIT_FLAG` lasted two days: it only pinned which valid proof a transaction carried, which a contract verifier can do itself, and dropping it keeps signing unordered so sponsors can sign after senders.
+`PROOF_COMMIT_FLAG` lasted two days: a contract verifier can pin its own proof, and unordered signing lets sponsors sign after senders.
 
 ### Editors Review the New Shape (External)
 
-*jochem-brouwer, alex-forshtat-tbk, pipavlo82 — posts #199, #202, #212-214, Dec 8-16*
+*posts #199, #202, #212-214 — Dec 8-16*
 
-jochem-brouwer found the design sound but wants expiry-frame rules moved out of consensus. forshtat argued VERIFY should be non-static and that ECDSA verifiers are "legacy on arrival". pipavlo82 showed receipts understate what the payer paid. No author has replied.
+jochem-brouwer wants expiry-frame rules out of consensus; alex-forshtat-tbk called ECDSA verifiers "legacy on arrival"; pipavlo82 showed receipts understate what the payer paid. No author has replied.
 
 ### An Auto-Merge Reverted (Merged)
 
 *soispoke — PRs #12867 and #12881, Dec 9*
 
-Verifier-defined claims auto-merged before review and were reverted within 24 minutes. kevaundray warned that making the transaction hash the signature hash lets one signature serve both.
+Verifier-defined claims auto-merged before review and were reverted within 24 minutes.
 
 ### EIP-7851 Becomes the Migration Path (Merged)
 
 *PQ-EL Breakout #1, Dec 8; nerolation — PR #12853, merged Dec 10*
 
-The breakout replaced EIP-8298 `SETCODEFROM` with EIP-7851 `SETSELFDELEGATE` because of SETCODEFROM's "unknown unknowns". Default code gained a set-delegate operation so an EOA can migrate to a post-quantum wallet in one frame transaction. EIP-7851 is still formally declined, and its revert is on ACDE #251's agenda.
+The breakout swapped EIP-8298 for EIP-7851 over SETCODEFROM's "unknown unknowns", and default code gained set-delegate for one-transaction migration to a PQ wallet.
 
 ### Parameters Freeze, P-256 Goes (Merged)
 
 *nerolation — PR #12912, Dec 11*
 
-leanSPHINCS took the ethereum/lean-sphincs parameters, and the P-256 verifier was dropped without stated rationale. At ACDT #107 (Dec 14) the security target rose to 160 bits, so 40-byte keys and #12931's 40-byte signing hash (Dec 17) followed; benaadams asked for SHAKE256 instead (#12954).
+leanSPHINCS took the lean-sphincs parameters and P-256 was dropped without stated rationale. ACDT #107 (Dec 14) raised the target to 160 bits, hence #12931's 40-byte signing hash.
 
 ### hegota-devnet-0 Measures the Cap (External)
 
-*ariutokintumi, KBryan, siriusthemaster, andreolf — posts #204-211, Dec 13-16*
+*posts #204-211 — Dec 13-16*
 
-hegota-devnet-0 launched Dec 14 with frames, EIP-7851, and EIP-8151. Thread measurements showed stateful hash-based and SLH-DSA contract verifiers cannot fit the 100k cap, and seven clients rejected a 300k-prefix SLH-DSA transaction; only native verifiers fit. lightclient is holding #12644 "now that we are drastically downscoping". Ansgar said ML-DSA acceleration will not ship on L1.
+hegota-devnet-0 launched Dec 14. Hash-based contract verifiers could not fit the 100k cap, and lightclient is holding #12644 "now that we are drastically downscoping".
 
-**What to watch next**: ACDE #251 (Dec 17) ratifying the scope and EIP-7851; SSZ hashing (#12845); SHAKE256 (#12954); the SELFDESTRUCT replay fixes (#12946, #12898); hegota-devnet-2 carrying the final spec.
+### Eisblume Interop Sets Devnet-1 (Governance)
+
+*lightclient — Eisblume decision log, Dec 15-17*
+
+Client teams spent three days in Berlin settling hegota-devnet-1 (Dec 21). Default code becomes a simple account for everyone, with delegation, any PROOF scheme, and tentative ERC-1271. The SHAKE256-320 signing hash becomes the user-facing transaction id because contract verifiers make witnesses malleable. A keystore may enter the public mempool if wallets show one is safe there. Barnabas feared late tooling breakage from 40-byte hashes; lightclient said only wallets see them.
+
+### ACDE #251 Locks the Minimal Fork (Governance)
+
+*ACDE #251 — Dec 17*
+
+EIP-7851 went from declined to SFI and EIP-8151 to SFI, with Ansgar warning of app-layer breakage. Twenty EIPs were declined, among them EIP-8250, EIP-8272, EIP-7906, and EIP-8298. Circle asked for ML-DSA-65 and SLH-DSA-192 for HSM compliance; Vitalik called native verifiers band-aids before EIP-8288 and backed a KECCAKF1600 opcode, which is default-in while the verifiers sit at PFI, default-out. jochem-brouwer called a frames-only SELFDESTRUCT revert unprecedented, so EIP-4758 stays PFI as a fallback.
+
+**What to watch next**: the Dec 29 spec freeze, deciding SSZ (#12845) and the verifier set; hegota-devnet-1; the Eisblume PRs (#12958, #12966); the SELFDESTRUCT fixes (#12946, #12898).

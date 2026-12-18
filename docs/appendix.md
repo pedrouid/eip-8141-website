@@ -200,13 +200,19 @@
 | Dec 12 | [#12919](https://github.com/ethereum/EIPs/pull/12919) | nerolation | Price the default transaction like other types (cheaper proof-byte floor) |
 | Dec 15 | [#12932](https://github.com/ethereum/EIPs/pull/12932) | soispoke | Verify 40-byte leanSPHINCS messages without padding |
 | Dec 16 | [#12938](https://github.com/ethereum/EIPs/pull/12938) | babelkushal | Add a default-code flag and plain set-delegate |
-| Dec 16 | [#12945](https://github.com/ethereum/EIPs/pull/12945) | lightclient | Add SLH-DSA protocol verifiers for proof frames |
+| Dec 16 | [#12945](https://github.com/ethereum/EIPs/pull/12945) | lightclient | Add EIP-8562 SLH-DSA protocol verifiers for proof frames (PFI, default out, at ACDE #251) |
 | Dec 16 | [#12946](https://github.com/ethereum/EIPs/pull/12946) | spencer-tb | Ban SELFDESTRUCT in frame transactions |
 | Dec 16 | [#12947](https://github.com/ethereum/EIPs/pull/12947) | AnkushinDaniil | Allow EIP-7851 `SETSELFDELEGATE` in initcode |
 | Dec 16 | [#12949](https://github.com/ethereum/EIPs/pull/12949) | marioevz | Use a `VOUCH` precompile in EIP-8151 instead of transient storage |
 | Dec 17 | [#12952](https://github.com/ethereum/EIPs/pull/12952) | cskiraly | Add EIP: Relay Frame Validity Conditions |
 | Dec 17 | [#12953](https://github.com/ethereum/EIPs/pull/12953) | cskiraly | Add EIP: State Conditions for Frame Transactions |
 | Dec 17 | [#12954](https://github.com/ethereum/EIPs/pull/12954) | spencer-tb | Take the signing hash with SHAKE256 |
+| Dec 17 | [#12955](https://github.com/ethereum/EIPs/pull/12955) | lightclient | Add P-384 and P-521 verifiers for proof frames |
+| Dec 17 | [#12958](https://github.com/ethereum/EIPs/pull/12958) | AnkushinDaniil | Drop the signature hash from `TXPARAM` |
+| Dec 17 | [#12960](https://github.com/ethereum/EIPs/pull/12960) | siriusthemaster | Add a wallet and application migration note to EIP-8151 |
+| Dec 17 | [#12961](https://github.com/ethereum/EIPs/pull/12961) | kevaundray | Add EIP-8563 Keccak-f[1600] permutation opcode |
+| Dec 17 | [#12965](https://github.com/ethereum/EIPs/pull/12965) | nerolation | Add EIP: `VOUCH` instruction for EIP-8151 `ecRecover` vouching |
+| Dec 17 | [#12966](https://github.com/ethereum/EIPs/pull/12966) | qu0b | Lower `FRAME_TX_INTRINSIC_COST` to 9,000 |
 
 ### Related
 
@@ -245,6 +251,7 @@
 | Dec 5 | [#2313](https://github.com/ethereum/ERCs/pull/2313) | z0r0z | Add ERC-8543 PQ Recovery Registry (open; references EIP-8141) |
 | Dec 11 | [#12903](https://github.com/ethereum/EIPs/pull/12903) | colinlyguo | Retitle EIP-8425 secp256k1 Retirement and Account Recovery and move it to EIP-7851 |
 | Dec 13 | [#2375](https://github.com/ethereum/ERCs/pull/2375) | AnkushinDaniil | Adapt ERC-8403 to EIP-8141 proof frames and `HASCLAIM` (open) |
+| Dec 17 | [#12959](https://github.com/ethereum/EIPs/pull/12959), [#12964](https://github.com/ethereum/EIPs/pull/12964) | colinlyguo, danceratopz | Clarify EIP-8151's migrated-account motivation and keep the EIP-7702 authorization recovery cost at 3,000 gas (merged Dec 17) |
 
 ### Closed (not merged)
 
@@ -389,12 +396,13 @@
 | tcoratger | @tcoratger | EIP-8288 co-author; specified leanSPHINCS by its leanVM crate (#12826) and opened several proof-frame and EIP-8272 clarifications |
 | chfast | @chfast | Proposed fixes for the frame-transaction SELFDESTRUCT replay (#12898) and VERIFY-only approval (#12907) |
 | spencer-tb | @spencer-tb | Proposed the SHAKE256 signing hash (#12954) and the SELFDESTRUCT ban in frames (#12946) |
-| kevaundray | @kevaundray | Reviewed verifier-defined claims, warning that a transaction hash equal to the signature hash lets one signature serve both |
+| kevaundray | @kevaundray | Reviewed verifier-defined claims, warning that a transaction hash equal to the signature hash lets one signature serve both; authored EIP-8563 `KECCAKF1600` (#12961), default-in for Hegotá at ACDE #251 |
 | etan-status | @etan-status | Proposed SSZ with tree hashes for frame transactions (#12845) |
 | benjaminion | @benjaminion | Hegotá meta-EIP maintainer; recorded FOCIL's decline and the PQ material registration SFI (#12908) |
 | VanshSahay | @VanshSahay | Pushed proof-independent transaction identity during the proof-frame review |
-| siriusthemaster | siriusthemaster | Measured SLH-DSA and leanSPHINCS proof frames on hegota-devnet-0 (posts #208-209) |
+| siriusthemaster | siriusthemaster | Measured SLH-DSA and leanSPHINCS proof frames on hegota-devnet-0 (posts #208-209); raised EIP-7851 + EIP-8151 wallet impact for ACDE #251 and opened the EIP-8151 migration note (#12960) |
 | ariutokintumi | ariutokintumi | Measured stateful hash-based verifiers against the 100k cap on hegota-devnet-0 (posts #204, #206) |
+| qu0b (Stefan Starflinger) | @qu0b | Hegotá devnet coordinator; opened the Eisblume 9,000-gas base-cost change (#12966) and scoped hegota-devnet-1 at ACDE #251 |
 
 ## External Resources
 
@@ -480,6 +488,7 @@
 - [All Core Devs - Consensus (ACDC) #193, December 10, 2026](https://ethereum-magicians.org/t/all-core-devs-consensus-acdc-193-december-10-2026/30538)
 - [All Core Devs - Testing (ACDT) #107, December 14, 2026](https://ethereum-magicians.org/t/all-core-devs-testing-acdt-107-december-14-2026/30711)
 - [PQAI Community Call: App and Wallet Impact, December 15, 2026](https://ethereum-magicians.org/t/pqai-community-call-app-and-wallet-impact-december-15-2026/30723)
+- [Eisblume Decision Log](https://hackmd.io/@matt/eisblume-decision-log)
 - [All Core Devs - Execution (ACDE) #251, December 17, 2026](https://ethereum-magicians.org/t/all-core-devs-execution-acde-251-december-17-2026/30625)
 - [Why 160 bits should be Ethereum's long-term security level](https://ethereum-magicians.org/t/why-160-bits-should-be-ethereums-long-term-security-level/30775)
 - [EIP-7851: Code-Controlled EOA Delegation](https://ethereum-magicians.org/t/eip-7851-code-controlled-eoa-delegation/22344)

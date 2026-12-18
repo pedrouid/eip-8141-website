@@ -295,7 +295,7 @@ Yes. Frame transactions touch consensus, mempool policy, p2p propagation, client
 
 **10.3. What is EIP-8141's Hegotá inclusion status?**
 
-SFI since Aug 27 and the core of a minimal post-quantum fork with EIP-7851 and EIP-8151; FOCIL was declined Dec 11. ACDE #251 (Dec 17) ratifies the scope.
+SFI since Aug 27 and the core of a minimal post-quantum fork, which ACDE #251 (Dec 17) locked with EIP-7851 and EIP-8151 also SFI. Spec freeze is targeted for Dec 29.
 
 **10.4. How are frame and signature bytes charged?**
 
@@ -319,11 +319,11 @@ No. Every frame's execution and state pools are isolated, and the two dimensions
 
 **10.9. Are there frame-transaction devnets?**
 
-Yes. After the bogota series, `hegota-devnet-0` (Dec 14) runs frames with proof frames, EIP-7851, and EIP-8151 on seven execution clients.
+Yes. After the bogota series, `hegota-devnet-0` (Dec 14) runs frames with proof frames, EIP-7851, and EIP-8151 on seven execution clients; `hegota-devnet-1` (Dec 21) adds the Eisblume interop decisions.
 
 **10.10. Which sibling EIPs are in Hegotá?**
 
-Effectively only EIP-7851 and EIP-8151. EIP-8250, EIP-8272, and EIP-7906 remain CFI but were pulled from devnets in the December downscope.
+Only EIP-7851 and EIP-8151, both SFI since ACDE #251. EIP-8250, EIP-8272, EIP-7906, and EIP-8298 were declined for Hegotá that day.
 
 **10.11. How do wallets set fees for a frame transaction?**
 
@@ -331,7 +331,15 @@ With one `max_fee` wei budget covering execution, state, and blob gas, plus `max
 
 **10.12. Is the transaction encoding final?**
 
-Not yet: SSZ tree hashing (#12845), a SHAKE256 signing hash (#12954), and a proof-free transaction hash (#12882) are open.
+Not yet: hegota-devnet-1 uses a SHAKE256-320 signing hash over RLP (#12954), and RLP versus SSZ (#12845) is decided at the Dec 29 ACDE.
+
+**10.13. Which hash identifies a frame transaction to users?**
+
+The 40-byte signature hash, per the Eisblume interop, since contract verifiers can make witnesses malleable. RPC uses its 32-byte prefix, and the protocol keeps hashing the full transaction.
+
+**10.14. Will Hegotá ship more signature verifiers than secp256k1 and leanSPHINCS?**
+
+Undecided. ACDE #251 put SLH-DSA, ML-DSA-44, and P-384/P-521 verifiers at PFI, default out, and a `KECCAKF1600` opcode (EIP-8563) default-in.
 
 ---
 

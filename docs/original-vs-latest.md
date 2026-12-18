@@ -38,8 +38,8 @@
 | **Target resolution** | Direct use of `frame.target` | Explicit `resolved_target` (null target resolves to `tx.sender`); an active precompile target is dispatched as an ordinary call before the default-code check (#12157) |
 | **Deterministic deployer** | Not specified | EIP-7997 is the canonical-but-optional factory; any stateless factory qualifies under the deploy-frame trace rules (PR #11567, merged Apr 30) |
 | **Deploy-frame mempool rule** | N/A | Trace-rule policy: write carve-out for `CREATE`/`CREATE2`/`SETDELEGATE` installing code at `tx.sender` and `SSTORE`s on `tx.sender`'s storage; any contract may be `frame.target` (PR #11567) |
-| **Fork inclusion status** | N/A | Scheduled for Inclusion in Hegotá (Aug 27) and its headliner. After the December post-quantum rescope, Hegotá is a minimal PQ fork built around frames with EIP-7851 and EIP-8151; FOCIL was declined (Dec 11) |
-| **Sibling EIPs** | N/A | EIP-8250, EIP-8266, EIP-8272, EIP-8288 (#11772, Sep 9), and EIP-8397 (#12244, Oct 14) are merged siblings; EIP-7906 and EIP-8209 extend the mode set. EIP-8272 now uses a canonical verify frame instead of an envelope field and opcode (#12281). EIP-8250, EIP-8272, and EIP-7906 are CFI for Hegotá. In the December downscope EIP-8250, EIP-8272, and EIP-7906 were pulled from Hegotá devnets while remaining CFI |
+| **Fork inclusion status** | N/A | Scheduled for Inclusion in Hegotá (Aug 27) and its headliner. After the December post-quantum rescope, ACDE #251 (Dec 17) locked Hegotá as a minimal PQ fork: frames plus EIP-7851 and EIP-8151 (both SFI), with FOCIL and twenty other EIPs declined; spec freeze targeted Dec 29 |
+| **Sibling EIPs** | N/A | EIP-8250, EIP-8266, EIP-8272, EIP-8288 (#11772, Sep 9), and EIP-8397 (#12244, Oct 14) are merged siblings; EIP-7906 and EIP-8209 extend the mode set. EIP-8272 now uses a canonical verify frame instead of an envelope field and opcode (#12281). EIP-8250, EIP-8272, and EIP-7906 were pulled from Hegotá devnets in the December downscope and Declined for Inclusion at ACDE #251; EIP-8288 aggregation targets the next fork |
 
 ## Key Philosophical Shifts
 
@@ -110,13 +110,15 @@ As of December 17, 2026, these open PRs may extend the comparison table:
 
 | Proposal | PR | Impact |
 |---|---|---|
-| **SHAKE256 signing hash** | [#12954](https://github.com/ethereum/EIPs/pull/12954) | Would replace the truncated Keccak sponge with SHAKE256 at 320 bits |
+| **SHAKE256 signing hash** | [#12954](https://github.com/ethereum/EIPs/pull/12954) | Would replace the truncated Keccak sponge with SHAKE256 at 320 bits; the hegota-devnet-1 default per the Eisblume interop |
+| **Signature hash out of `TXPARAM`** | [#12958](https://github.com/ethereum/EIPs/pull/12958) | Would drop `TXPARAM(0x08)`/`(0x10)`; code checks a zero-msg claim with `HASCLAIM` instead |
+| **9,000 base cost** | [#12966](https://github.com/ethereum/EIPs/pull/12966) | Would lower `FRAME_TX_INTRINSIC_COST` from 12,000 by deferring the ECDSA recovery charge to verification, pending benchmarks |
 | **40-byte leanSPHINCS** | [#12932](https://github.com/ethereum/EIPs/pull/12932) | 40-byte keys and messages, 6,772-byte signatures, 23,500 gas, for the 160-bit security target |
 | **Proof-free transaction hash** | [#12882](https://github.com/ethereum/EIPs/pull/12882) | Would make the identifying hash independent of proof bytes |
-| **SSZ with tree hashes** | [#12845](https://github.com/ethereum/EIPs/pull/12845) | Would encode the transaction, frames, and receipt as SSZ; undecided |
-| **SELFDESTRUCT in frames** | [#12946](https://github.com/ethereum/EIPs/pull/12946), [#12898](https://github.com/ethereum/EIPs/pull/12898) | Ban it in frame transactions, or apply EIP-6780 per frame, to close a nonce-reset replay |
+| **SSZ with tree hashes** | [#12845](https://github.com/ethereum/EIPs/pull/12845) | Would encode the transaction, frames, and receipt as SSZ; decision due at the Dec 29 ACDE |
+| **SELFDESTRUCT in frames** | [#12946](https://github.com/ethereum/EIPs/pull/12946), [#12898](https://github.com/ethereum/EIPs/pull/12898) | Ban it in frame transactions, or apply EIP-6780 per frame, to close a nonce-reset replay; EIP-4758 (`SENDALL` everywhere) stays PFI as the fallback |
 | **Approve only in VERIFY** | [#12907](https://github.com/ethereum/EIPs/pull/12907) | Would restrict approval scope to VERIFY frames |
 | **Raise `MAX_VERIFY_GAS`** | [#12644](https://github.com/ethereum/EIPs/pull/12644) | 100,000 to 300,000; held while Hegotá is downscoped |
 | **Set-key default account** | [#12803](https://github.com/ethereum/EIPs/pull/12803) | Would let a default account validate any verifier's key; contested |
-| **Post-quantum verifiers** | [#12902](https://github.com/ethereum/EIPs/pull/12902), [#12945](https://github.com/ethereum/EIPs/pull/12945) | ML-DSA-44 and SLH-DSA protocol verifiers, both drafts |
+| **Extra protocol verifiers** | [#12902](https://github.com/ethereum/EIPs/pull/12902), [#12945](https://github.com/ethereum/EIPs/pull/12945), [#12955](https://github.com/ethereum/EIPs/pull/12955) | ML-DSA-44, SLH-DSA (EIP-8562), and P-384/P-521 verifiers; PFI, default out since ACDE #251, against a default-in EIP-8563 `KECCAKF1600` opcode |
 | **Frame returndata opcodes** | Under discussion (post #137) | Proposed `FRAMERETURNDATASIZE`/`FRAMERETURNDATACOPY` to enable multi-step flows, no PR yet |
